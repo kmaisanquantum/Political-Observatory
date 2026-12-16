@@ -224,3 +224,15 @@
   `CSRF verification failed`, `Database not reachable`, volume permission errors, Traefik 404) to their fixes.
 - Verified: 229 tests green; the stack rebuilt under the default project name, both containers report healthy and
   `/healthz/` returns ok; `deploy_check` passes inside the container.
+
+## Account administration from the command line (2026-12-16)
+- `ensure_superuser` only creates the env-defined account and never modifies an existing one, which left operators
+  without a way to set a role or reset a password for a username that already existed (for example after the first
+  deploy created `admin`). Added `manage.py create_user --username … --role … [--password … --reset-password]`:
+  it creates the account when missing, updates role/email/organisation when present, and only replaces the password
+  when `--reset-password` is passed, so a routine role change cannot silently lock someone out. `--dry-run` reports
+  the intended action without writing.
+- `User.save()` remains the single place that derives `is_staff`/`is_superuser` from the role, so the command sets
+  only the role.
+- Five tests cover creation, the password-preserving update, the explicit reset, the missing-password error and
+  dry-run. Full suite: 234 tests green; verified against the built container image.
