@@ -65,7 +65,22 @@ If you use a Coolify-managed PostgreSQL instead, delete the `db` service and set
 `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` from the database resource. Keep the two media volumes.
 
-## 5. First deploy
+## 5. Pre-deployment check
+
+Set Coolify's **Pre-deployment Command** to:
+
+```sh
+python manage.py deploy_check
+```
+
+It fails the deployment with a specific message when `DJANGO_DEBUG` is on, the
+secret key is missing or short, `ALLOWED_HOSTS` is empty or a wildcard, CSRF
+origins are missing or lack a scheme, the proxy header is wrong, the database is
+unreachable, or the media/static directories are not writable. The domain Coolify
+publishes (`COOLIFY_URL` / `COOLIFY_FQDN` / `SERVICE_FQDN_WEB`) is trusted
+automatically, so you do not have to repeat it in `DJANGO_ALLOWED_HOSTS`.
+
+## 6. First deploy
 
 The entrypoint (`scripts/entrypoint.sh`) runs, in order:
 
@@ -81,7 +96,7 @@ Coolify marks the deployment healthy when `GET /healthz/` returns 200. The
 endpoint runs `SELECT 1`; it returns 503 with `{"status":"error"}` if the
 database is unreachable. Docker's own `HEALTHCHECK` uses the same endpoint.
 
-## 6. Scheduled tasks
+## 7. Scheduled tasks
 
 Create these as Coolify **Scheduled Tasks** on the `web` container. Each one is
 safe to run repeatedly and none of them publishes anything without an analyst.
@@ -97,7 +112,7 @@ safe to run repeatedly and none of them publishes anything without an analyst.
 reads `robots.txt` before every fetch, and stops on 401/403/429 instead of
 retrying with credentials. Collection only stores documents for analyst review.
 
-## 7. Backups
+## 8. Backups
 
 The portable path is the logical backup command, which works on PostgreSQL and
 SQLite alike:
@@ -114,7 +129,7 @@ large installations. See `docs/BACKUP_RESTORE.md` for the full runbook.
 Keep 30 daily and 12 monthly copies. Backups contain personal data: restrict the
 bucket, enable SSE, and set a retention period.
 
-## 8. Restore
+## 9. Restore
 
 ```sh
 scripts/restore.sh /backups/pngpo-20260101T020000Z
@@ -125,7 +140,7 @@ restores the dump and unpacks the media archives. Restore into a **new** Coolify
 resource first, check `/healthz/` and log in, then switch the domain. Never
 restore over the live database without a fresh backup of it.
 
-## 9. Rollback
+## 10. Rollback
 
 1. Coolify keeps the previous image and deployment: **Deployments → previous
    successful deployment → Redeploy**.
@@ -135,7 +150,7 @@ restore over the live database without a fresh backup of it.
 3. Application rollback without a database change is safe at any time because
    every release is built from a pinned `requirements.txt`.
 
-## 10. Local verification (same image)
+## 11. Local verification (same image)
 
 ```bash
 cp env.example .env.local   # edit secrets, set DJANGO_DEBUG=0
@@ -147,7 +162,7 @@ curl -i -H "X-Forwarded-Proto: https" http://localhost:8000/accounts/login/
 The second curl proves the app behaves as HTTPS behind a proxy: the redirect
 URL and secure-cookie flags follow `X-Forwarded-Proto`.
 
-## 11. Post-deploy checklist
+## 12. Post-deploy checklist
 
 - [ ] `/healthz/` returns `{"status":"ok"}` over https.
 - [ ] Login page loads with `Set-Cookie: … Secure; HttpOnly; SameSite=Lax`.
@@ -160,3 +175,24 @@ URL and secure-cookie flags follow `X-Forwarded-Proto`.
 - [ ] `/reports/` shows a published report and its PDF/Excel/CSV downloads work.
 - [ ] `/ai-analyst/` either answers with citations or states that no provider is
       configured; it never invents an answer.
+
+## 13. Troubleshooting a blocked deployment
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `required variable POSTGRES_PASSWORD is missing a value` | The secret is not set in Coolify's Environment tab, so Compose cannot interpolate the placeholder. | Add `POSTGRES_PASSWORD` (and `DJANGO_SECRET_KEY`) to the resource's environment, then redeploy. |
+| `pull access denied for …` / `manifest unknown` | The compose file used to pin `image: pngpo-web:latest`; Coolify then tries to pull an image that only exists locally. | Fixed: the compose file no longer sets `image:` or `name:`, so Coolify tags and finds its own build. |
+| Container starts, health check fails, logs show `Invalid HTTP_HOST header` / 400 | `DJANGO_ALLOWED_HOSTS` does not contain the public domain. | Fixed: `COOLIFY_URL` / `COOLIFY_FQDN` are read automatically. If you set `DJANGO_ALLOWED_HOSTS` explicitly, include the domain. |
+| Login returns `CSRF verification failed` | `CSRF_TRUSTED_ORIGINS` is missing or lacks the scheme. | Set `DJANGO_CSRF_TRUSTED_ORIGINS=https://your-domain` (scheme required). |
+| `Database not reachable after 60s` | Wrong `POSTGRES_HOST`/password, or the `db` service is unhealthy. | Check the `db` logs; for a Coolify-managed database set `POSTGRES_HOST` to its internal hostname. |
+| `PermissionError` during `collectstatic` or uploads | A volume mounted over `/app/staticfiles` or `/app/media` is owned by root. | Remove the static volume (WhiteNoise serves from the image), and mount only `media`/`private_media`. |
+| Deployment "succeeds" but the domain shows Traefik 404 | The domain is attached to the wrong service or the wrong port. | Attach the domain to the `web` service on port `8000`. |
+| Health check passes but pages 500 | Migrations did not run. | Check the entrypoint log for `applying migrations`; run `python manage.py migrate` as a one-off command. |
+| `502 Bad Gateway` from Traefik | The route exists but no container answers on the forwarded port: the deploy failed, the container is crash-looping, or the domain points at the wrong port or service. | Read the Deployment Log from the top. Then in the container's Terminal run `wget -qO- http://127.0.0.1:8000/healthz/`. If that returns JSON, the fault is the domain row: service `web`, port `8000`, path empty. |
+| `Bad Request (400)` once the 502 is gone | The request reached Django, so the proxy is fine; `ALLOWED_HOSTS` still lacks the hostname. | Confirm inside the container with `python -c "import os,django;os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings');django.setup();from django.conf import settings;print(settings.ALLOWED_HOSTS)"`, then fix the value (see the next two rows). |
+| Setting an env var changes nothing | **Restart** reuses the container that already exists; environment variables are read at deploy time. | Click **Deploy**, not Restart, and wait for the build to finish. |
+| `ALLOWED_HOSTS` shows `'"example.org"'` or `'https://example.org'` | The value was pasted with quotes or a scheme, or the row is marked *Literal*. | Enter the bare hostname: `example.org`. Untick *Literal*. |
+| Env var is set but the domain still fails | The variable was added to the Preview environment while Production serves the domain. | Set it in the Production environment of the same resource. |
+
+Always read the deployment log from the top: the first error is the real one, and
+later messages are usually consequences.

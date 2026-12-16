@@ -205,3 +205,22 @@
   each capability property per role, staff/superuser synchronisation on save and demotion, signup always creating a
   public account with no role field exposed, weak-password rejection, and login/logout round trips with `next`.
 - Test counts by app: accounts 12, core 26, politics 79, accountability 40, intelligence 44, reporting 23 — 224 total.
+
+## Deployment blocker fixes (2026-12-16)
+- Reported symptom: a Coolify deployment did not come up. Three causes were removed from the stack:
+  1. `docker-compose.yml` pinned `image: pngpo-web:latest`, so Coolify could try to pull an image that only ever
+     existed locally. The build now uses the tag Coolify assigns.
+  2. The compose file pinned `name: pngpo`, overriding the Compose project name Coolify manages and making its
+     container discovery unreliable. Removed; containers now follow the resource name.
+  3. `ALLOWED_HOSTS` did not include the public domain, which turns every proxied request into a 400
+     `DisallowedHost` and fails the health check. `apps/core/deploy.py` now reads `COOLIFY_FQDN`, `COOLIFY_URL`,
+     `SERVICE_FQDN_WEB` and `SERVICE_URL_WEB`, and `config/settings.py` adds those hosts to `ALLOWED_HOSTS` and their
+     https origins to `CSRF_TRUSTED_ORIGINS`.
+- Added `manage.py deploy_check` for Coolify's Pre-deployment Command: it fails with an actionable message for
+  DEBUG on, a missing or short secret key, empty or wildcard hosts, missing/scheme-less CSRF origins, a wrong
+  proxy header, an unreachable database, unwritable media directories or a missing static root.
+- `docs/COOLIFY_DEPLOY.md` gained a pre-deployment step and a troubleshooting table mapping the usual Coolify
+  messages (`required variable POSTGRES_PASSWORD is missing a value`, `pull access denied`, `Invalid HTTP_HOST`,
+  `CSRF verification failed`, `Database not reachable`, volume permission errors, Traefik 404) to their fixes.
+- Verified: 229 tests green; the stack rebuilt under the default project name, both containers report healthy and
+  `/healthz/` returns ok; `deploy_check` passes inside the container.

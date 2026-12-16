@@ -6,14 +6,16 @@
 #
 # All secrets come from ${VAR} placeholders so they are set in Coolify's
 # Environment tab (or in a local .env / --env-file).
-name: pngpo
+#
+# Deliberately no `name:` and no `image:`: Coolify assigns the Compose project
+# name and the image tag itself. Hardcoding either makes Coolify look for a
+# container or image it did not create, which fails the deployment.
 
 services:
   web:
     build:
       context: .
       dockerfile: Dockerfile
-    image: pngpo-web:latest
     restart: unless-stopped
     expose:
       - "8000"
@@ -40,12 +42,30 @@ services:
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
       DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-60}
       DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+      DJANGO_DEFAULT_FROM_EMAIL: ${DJANGO_DEFAULT_FROM_EMAIL:-observatory@example.org}
+      DJANGO_CONN_MAX_AGE: ${DJANGO_CONN_MAX_AGE:-60}
+      DJANGO_CACHE_URL: ${DJANGO_CACHE_URL:-}
       DJANGO_RATELIMIT_ENABLED: ${DJANGO_RATELIMIT_ENABLED:-1}
+      RATELIMIT_LOGIN: ${RATELIMIT_LOGIN:-10}
+      RATELIMIT_SIGNUP: ${RATELIMIT_SIGNUP:-5}
+      RATELIMIT_API: ${RATELIMIT_API:-60}
+      RATELIMIT_ASSISTANT: ${RATELIMIT_ASSISTANT:-20}
+      RATELIMIT_DOWNLOAD: ${RATELIMIT_DOWNLOAD:-60}
+      RATELIMIT_DEFAULT: ${RATELIMIT_DEFAULT:-0}
+      SEARCH_MAX_RESULTS: ${SEARCH_MAX_RESULTS:-25}
       OCR_ENABLED: ${OCR_ENABLED:-0}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
+      TESSERACT_CMD: ${TESSERACT_CMD:-}
+      DOCUMENT_MAX_BYTES: ${DOCUMENT_MAX_BYTES:-26214400}
+      DJANGO_MAX_UPLOAD_BYTES: ${DJANGO_MAX_UPLOAD_BYTES:-26214400}
+      EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-0}
       LLM_PROVIDER: ${LLM_PROVIDER:-none}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-900}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
     depends_on:
       db:
         condition: service_healthy
