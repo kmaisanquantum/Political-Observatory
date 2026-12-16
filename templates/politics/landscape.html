@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Political landscape · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Political landscape</h1>
+<p class="page-lede">Seats are counted from verified parliamentary memberships and the party affiliation in force on
+the date shown. Nothing here is a projection.</p>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-3">
+  <div class="card card-body"><div class="text-3xl font-semibold tabular-nums">{{ politician_count }}</div><div class="muted">Verified politicians</div></div>
+  <div class="card card-body"><div class="text-3xl font-semibold tabular-nums">{{ party_count }}</div><div class="muted">Verified parties</div></div>
+  <div class="card card-body"><div class="text-3xl font-semibold tabular-nums">{{ electorate_count }}</div><div class="muted">Verified electorates</div></div>
+</div>
+
+<h2 class="section-title">Seats by party{% if breakdown.term %} · {{ breakdown.term }}{% endif %}</h2>
+{% if breakdown.has_data %}
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>Party</th><th class="text-right">Seats</th><th class="text-right">Share of recorded seats</th><th>Distribution</th></tr></thead>
+      <tbody>
+        {% for row in breakdown.by_party %}
+          <tr>
+            <td>{% if row.party %}<a class="underline" href="{% url 'party_detail' row.party.pk %}">{{ row.party.name }}</a>{% else %}Independent{% endif %}</td>
+            <td class="text-right tabular-nums">{{ row.seats }}</td>
+            <td class="text-right tabular-nums">{% widthratio row.seats breakdown.total_seats 100 %}%</td>
+            <td>{% confidence_bar row.seats breakdown.total_seats %}</td>
+          </tr>
+        {% endfor %}
+        {% if breakdown.unassigned %}
+          <tr><td class="text-ink-500">Affiliation not recorded</td><td class="text-right tabular-nums">{{ breakdown.unassigned }}</td><td class="text-right">—</td><td></td></tr>
+        {% endif %}
+      </tbody>
+      <tfoot><tr><td class="font-medium">Recorded seats</td><td class="text-right font-medium tabular-nums">{{ breakdown.total_seats }}</td><td colspan="2" class="muted">As at {{ breakdown.as_of|short_date }}</td></tr></tfoot>
+    </table>
+  </div>
+  {% if breakdown.term.total_seats and breakdown.total_seats < breakdown.term.total_seats %}
+    <p class="mt-2 text-xs text-ink-500">The term is configured for {{ breakdown.term.total_seats }} seats; {{ breakdown.total_seats }} verified memberships are recorded, so this table is partial.</p>
+  {% endif %}
+{% else %}
+  <div class="card card-body text-sm text-ink-600">Insufficient data: no verified parliamentary memberships for a current term.</div>
+{% endif %}
+
+<h2 class="section-title">Coalitions</h2>
+<div class="card divide-y divide-ink-100">
+  {% for c in coalitions %}
+    <a class="flex items-center justify-between px-4 py-3 text-sm hover:bg-ink-50" href="{% url 'coalition_detail' c.pk %}">
+      <span>{{ c.name }} <span class="muted">{{ c.get_kind_display }}</span></span>
+      <span class="muted">{{ c.memberships.count }} member{{ c.memberships.count|pluralize }}</span>
+    </a>
+  {% empty %}
+    <div class="card-body text-sm text-ink-600">No verified coalitions recorded.</div>
+  {% endfor %}
+</div>
+{% endblock %}

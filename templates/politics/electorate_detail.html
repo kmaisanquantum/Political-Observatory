@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ electorate.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'electorate_list' %}">Electorates</a> / {{ electorate.name }}</nav>
+<h1 class="page-title mt-1">{{ electorate.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  {% status_badge electorate.verification_status %}
+  <span class="badge-draft">{{ electorate.province }} · {{ electorate.get_electorate_type_display }}</span>
+</div>
+
+<h2 class="section-title">Representation history</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Term</th><th>Member</th><th>From</th><th>To</th><th>Source</th></tr></thead>
+    <tbody>
+      {% for m in memberships %}
+        <tr>
+          <td>{{ m.term }}</td>
+          <td><a class="underline" href="{% url 'politician_detail' m.politician.pk %}">{{ m.politician.full_name }}</a></td>
+          <td>{{ m.start_date|short_date }}</td><td>{{ m.end_date|short_date|default:"present" }}</td>
+          <td class="text-xs text-ink-500">{{ m.source_reference|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified membership recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Election results</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Election</th><th>Candidate</th><th>Party</th><th class="text-right">Votes</th><th class="text-right">Rank</th><th>Outcome</th></tr></thead>
+    <tbody>
+      {% for r in results %}
+        <tr>
+          <td>{{ r.election }}</td>
+          <td>{% if r.politician %}<a class="underline" href="{% url 'politician_detail' r.politician.pk %}">{{ r.candidate_display_name }}</a>{% else %}{{ r.candidate_display_name }}{% endif %}</td>
+          <td>{{ r.party|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ r.votes|default_if_none:"—" }}</td>
+          <td class="text-right tabular-nums">{{ r.rank|default_if_none:"—" }}</td>
+          <td>{% if r.is_declared_winner %}<span class="badge-verified">Declared winner</span>{% else %}<span class="badge-draft">Not declared</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No verified results.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if electorate.boundary and electorate.boundary.verification_status == "verified" %}
+  <h2 class="section-title">Boundary</h2>
+  <div class="card card-body text-sm">
+    <p>An imported boundary is available for this electorate.</p>
+    <p class="mt-2"><a class="btn-secondary btn-sm" href="{% url 'electorate_map' %}">View on the map</a></p>
+  </div>
+{% endif %}
+{% record_annotations electorate %}
+{% endblock %}

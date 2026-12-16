@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Search · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Search</h1>
+<p class="page-lede">Search verified politicians, parties, electorates, elections and approved evidence documents.
+Documents awaiting analyst review are never included.</p>
+
+<form method="get" class="mt-4 flex max-w-xl gap-2" role="search">
+  <label class="sr-only" for="q">Search term</label>
+  <input id="q" name="q" value="{{ query }}" class="input" placeholder="e.g. electorate, party or case name" autofocus>
+  <button class="btn-primary" type="submit">Search</button>
+</form>
+
+{% if query %}
+  <p class="mt-4 muted">Results for “{{ query }}”. Only verified records are listed.</p>
+  {% for group in results %}
+    <h2 class="section-title">{{ group.label }}</h2>
+    <div class="card divide-y divide-ink-100">
+      {% for obj, url in group.items %}
+        <a class="block px-4 py-3 text-sm hover:bg-ink-50" href="{{ url }}">{{ obj }}</a>
+      {% endfor %}
+    </div>
+  {% empty %}
+    {% if not document_results %}
+      <div class="mt-4 rounded-md border border-ink-200 bg-white p-4 text-sm text-ink-600">
+        No verified records match that term.
+      </div>
+    {% endif %}
+  {% endfor %}
+
+  {% if document_results %}
+    <h2 class="section-title">Evidence documents</h2>
+    <div class="card divide-y divide-ink-100">
+      {% for row in document_results %}
+        <div class="card-body">
+          <p class="text-sm font-medium">{{ row.document.title }}</p>
+          <p class="mt-1 text-xs text-ink-600">{{ row.snippet }}</p>
+          <p class="mt-1 text-xs text-ink-500">{{ row.document.published_date|date:"j M Y"|default:"date not recorded" }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="mt-2 text-xs"><a class="underline" href="{% url 'document_search' %}?q={{ query|urlencode }}">Search all documents</a></p>
+  {% endif %}
+{% endif %}
+{% endblock %}

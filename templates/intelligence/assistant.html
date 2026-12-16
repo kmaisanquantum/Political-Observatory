@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}AI political analyst · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">AI political analyst</h1>
+<p class="page-lede">Answers are generated only from approved internal documents and cite them. When the documents do not
+establish something, the assistant says so. Facts and interpretation are separated.</p>
+<div class="mt-2 text-xs">
+  {% if provider_configured %}
+    <span class="badge-verified">Provider: {{ provider }}</span>
+  {% else %}
+    <span class="badge-pending">No LLM provider configured — answers fall back to document search</span>
+  {% endif %}
+</div>
+
+<form method="post" class="card card-body mt-4 space-y-3">
+  {% csrf_token %}
+  <label class="label" for="{{ form.question.id_for_label }}">{{ form.question.label }}</label>
+  {{ form.question }}
+  {{ form.question.errors }}
+  <div class="flex flex-wrap gap-2">
+    <button class="btn-primary" type="submit">Ask</button>
+    {% for suggestion in suggestions %}
+      <button class="btn-secondary btn-sm" type="submit" name="question" value="{{ suggestion }}">{{ suggestion }}</button>
+    {% endfor %}
+  </div>
+</form>
+
+{% if result %}
+  <h2 class="section-title">Answer</h2>
+  <div class="card card-body space-y-3">
+    {% if result.error %}<p class="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">{{ result.error }}</p>{% endif %}
+    <div class="whitespace-pre-line text-sm text-ink-800">{{ result.answer }}</div>
+    {% if result.unsupported_citations %}
+      <p class="text-xs text-signal-700">Removed unsupported citation markers: {{ result.unsupported_citations|join:", " }}.</p>
+    {% endif %}
+    {% if result.mode == "llm" and not result.fact_separated %}
+      <p class="text-xs text-amber-800">The model did not separate facts from interpretation in this answer; treat it as
+        a lead to check against the cited documents.</p>
+    {% endif %}
+    {% if result.citations %}
+      <div>
+        <h3 class="text-sm font-semibold">Sources cited</h3>
+        <ul class="mt-1 space-y-1 text-xs text-ink-600">
+          {% for citation in result.citations %}
+            <li>[{{ citation.marker }}] {{ citation.title }} · {{ citation.date|short_date|default:"date not recorded" }}
+              {% if user.can_view_analyst_notes %}· <a class="underline" href="{% url 'document_detail' citation.document_id %}">open document</a>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if fallback_results %}
+  <h2 class="section-title">Matching document passages</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for row in fallback_results %}
+      <div class="card-body">
+        <p class="text-sm font-medium">{{ row.document.title }}</p>
+        <p class="mt-1 text-xs text-ink-600">{{ row.snippet }}</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<p class="mt-4 text-xs text-ink-500">The assistant is not a source. Every claim must be checked against the cited
+document. <a class="underline" href="{% url 'methodology' %}">Methodology and limitations</a>.</p>
+{% endblock %}

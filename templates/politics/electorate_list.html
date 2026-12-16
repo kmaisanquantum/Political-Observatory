@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Electorates · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-2"><h1 class="page-title">Electorates</h1>
+<a class="btn-secondary btn-sm" href="{% url 'electorate_map' %}">Open map</a></div>
+<p class="page-lede">Open and provincial electorates with verified records. Boundary maps are available on each
+electorate where an imported boundary exists.</p>
+<form method="get" class="mt-4 flex flex-wrap max-w-2xl gap-2" role="search">
+  <label class="sr-only" for="q">Search electorates</label>
+  <input id="q" name="q" value="{{ request.GET.q }}" class="input max-w-xs" placeholder="Search electorate or province">
+  <label class="sr-only" for="province">Province</label>
+  <select id="province" name="province" class="input max-w-xs">
+    <option value="">All provinces</option>
+    {% for p in provinces %}
+      <option value="{{ p }}" {% if p == selected_province %}selected{% endif %}>{{ p }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn-secondary" type="submit">Filter</button>
+</form>
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>Electorate</th><th>Province</th><th>Type</th><th>Current member</th></tr></thead>
+    <tbody>
+      {% for e in electorates %}
+        <tr>
+          <td><a class="underline" href="{% url 'electorate_detail' e.pk %}">{{ e.name }}</a></td>
+          <td>{{ e.province }}</td>
+          <td>{{ e.get_electorate_type_display }}</td>
+          <td class="text-xs text-ink-500">
+            {% with m=current_members|get_item:e.pk %}{% if m %}{{ m.politician.full_name }}{% else %}—{% endif %}{% endwith %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No verified electorates yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

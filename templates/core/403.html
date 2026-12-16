@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Access denied · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Access denied</h1>
+<p class="page-lede">{{ reason|default:"You do not have permission to view this page." }}</p>
+<p class="mt-4"><a class="btn-secondary" href="{% url 'dashboard' %}">Back to dashboard</a></p>
+{% endblock %}

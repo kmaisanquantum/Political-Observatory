@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply antialiased; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-gold-500; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-ink-200 bg-white shadow-sm; }
+  .card-body { @apply p-4 sm:p-5; }
+  .card-title { @apply text-base font-semibold text-ink-900; }
+  .page-title { @apply text-2xl font-semibold tracking-tight text-ink-900 sm:text-3xl; }
+  .page-lede { @apply mt-2 max-w-prose text-sm leading-relaxed text-ink-600 sm:text-base; }
+  .section-title { @apply mt-8 mb-3 text-lg font-semibold text-ink-900; }
+  .muted { @apply text-sm text-ink-500; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-primary { @apply btn bg-ink-900 text-white hover:bg-ink-800; }
+  .btn-secondary { @apply btn border border-ink-300 bg-white text-ink-800 hover:bg-ink-50; }
+  .btn-danger { @apply btn bg-signal-700 text-white hover:bg-signal-800; }
+  .btn-sm { @apply px-2.5 py-1.5 text-xs; }
+
+  .input { @apply w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 shadow-sm placeholder:text-ink-400 focus:border-ink-500 focus:outline-none focus:ring-1 focus:ring-ink-500; }
+  .label { @apply mb-1 block text-sm font-medium text-ink-800; }
+  .help { @apply mt-1 text-xs text-ink-500; }
+  .errorlist { @apply mt-1 space-y-0.5 text-xs text-signal-700; }
+
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium; }
+  .badge-verified { @apply badge bg-emerald-100 text-emerald-800; }
+  .badge-pending { @apply badge bg-amber-100 text-amber-900; }
+  .badge-draft { @apply badge bg-ink-100 text-ink-700; }
+  .badge-rejected { @apply badge bg-signal-100 text-signal-800; }
+  .badge-analytical { @apply badge bg-indigo-100 text-indigo-800; }
+  .badge-unverified { @apply badge bg-orange-100 text-orange-900; }
+
+  .table { @apply w-full border-collapse text-left text-sm; }
+  .table thead th { @apply border-b border-ink-200 bg-ink-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-600; }
+  .table tbody td { @apply border-b border-ink-100 px-3 py-2 align-top text-ink-800; }
+
+  .nav-link { @apply flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-ink-700 hover:bg-ink-100; }
+  .nav-link-active { @apply bg-ink-900 text-white hover:bg-ink-900; }
+  .prose-note { @apply max-w-prose space-y-3 text-sm leading-relaxed text-ink-700; }
+}

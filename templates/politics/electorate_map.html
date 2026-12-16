@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static pngpo %}
+{% block title %}Electorate map · {{ SITE_NAME }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet-1.9.4.css' %}">{% endblock %}
+{% block content %}
+<h1 class="page-title">Electorate map</h1>
+<p class="page-lede">{{ boundary_count }} verified boundar{{ boundary_count|pluralize:"y,ies" }} out of
+{{ electorate_count }} verified electorate records. Boundaries are imported from cited source files; the platform never
+draws them itself. Where a boundary is missing, the electorate is still listed in the table view.</p>
+<div data-map data-url="{{ geojson_url }}" class="mt-4">
+  <p class="text-xs text-ink-500" data-map-status>Loading boundaries…</p>
+  <div data-map-canvas class="mt-2 h-[600px] w-full rounded border border-ink-200 bg-ink-100"></div>
+</div>
+<p class="mt-3 flex flex-wrap gap-3 text-xs">
+  <a class="underline" href="{% url 'electorate_list' %}">Electorate table</a>
+  <span class="text-ink-500">Base map tiles © OpenStreetMap contributors. Boundary geometry is stored as GeoJSON in the database.</span>
+</p>
+{% if user.can_edit_records %}
+  <p class="mt-3 text-xs text-ink-500">Analysts: import boundaries with
+    <code>python manage.py import_electorate_boundaries --file boundaries.geojson</code>, then verify them in
+    Administration → Electorate boundaries.</p>
+{% endif %}
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'vendor/leaflet/leaflet-1.9.4.js' %}"></script>
+  <script src="{% static 'js/map.js' %}"></script>
+{% endblock %}

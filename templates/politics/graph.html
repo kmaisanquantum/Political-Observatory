@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Power brokers · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Power and influence network</h1>
+<p class="page-lede">Documented relationships between {{ person_count }} people ({{ edge_count }} verified links). Every
+link carries a claim basis and an evidence type. Hover or tap a person to open their profile.</p>
+
+<div data-graph data-url="{{ graph_url }}" class="mt-4">
+  <form data-graph-controls class="flex flex-wrap items-end gap-2" role="search">
+    <div>
+      <label class="label" for="evidence">Claim basis</label>
+      <select id="evidence" name="evidence" class="input">
+        <option value="">All claim bases</option>
+        {% for value, label in claim_basis_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="label" for="type">Relationship type</label>
+      <select id="type" name="type" class="input">
+        <option value="">All types</option>
+        {% for value, label in relationship_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <a class="btn-secondary btn-sm" href="{% url 'relationship_list' %}">Table view</a>
+  </form>
+  <div class="mt-2 flex flex-wrap gap-3 text-xs text-ink-600">
+    <span><span class="mr-1 inline-block h-2 w-2 rounded-full" style="background:#0f766e"></span>Verified</span>
+    <span><span class="mr-1 inline-block h-2 w-2 rounded-full" style="background:#b45309"></span>Reported</span>
+    <span><span class="mr-1 inline-block h-2 w-2 rounded-full" style="background:#6d28d9"></span>Analytical inference</span>
+    <span><span class="mr-1 inline-block h-2 w-2 rounded-full" style="background:#b91c1c"></span>Unverified claim</span>
+  </div>
+  <p class="mt-2 text-xs text-ink-500" data-graph-status>Loading…</p>
+  <div data-cy class="mt-2 h-[560px] w-full rounded border border-ink-200 bg-white"></div>
+</div>
+<p class="mt-3 text-xs text-ink-500">Edge thickness shows the analyst's strength estimate (1–5). This is an analytical
+estimate, not a measurement of influence. <a class="underline" href="{% url 'methodology' %}">Methodology and limitations</a>.</p>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'vendor/cytoscape/cytoscape-3.30.2.min.js' %}"></script>
+  <script src="{% static 'js/graph.js' %}"></script>
+{% endblock %}

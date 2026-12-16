@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Influence assessments · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Influence assessments</h1>
+<p class="page-lede">Analyst estimates built from configured dimensions and weights, reviewed by a second analyst.
+Scores are estimates, never measurements. Only approved assessments are public.</p>
+{% if not rows %}
+  <div class="mt-4 card card-body text-sm text-ink-600">No approved assessments yet.</div>
+{% else %}
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>Person</th><th class="text-right">Weighted score</th><th class="text-right">Coverage</th><th>Confidence</th><th>Status</th><th>Updated</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a class="underline" href="{% url 'influence_detail' row.assessment.pk %}">{{ row.assessment.politician.full_name }}</a></td>
+          <td class="text-right tabular-nums">{% if row.weighted_score is not None %}{{ row.weighted_score }}/100{% else %}insufficient data{% endif %}</td>
+          <td class="text-right tabular-nums">{% widthratio row.coverage 1 100 %}%</td>
+          <td>{{ row.assessment.get_confidence_display }}</td>
+          <td>{{ row.assessment.get_status_display }}</td>
+          <td class="text-xs text-ink-500">{{ row.assessment.updated_at|short_date }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<p class="mt-3 text-xs text-ink-500">Coverage is the share of active dimensions that have a score. A high score with low
+coverage is weak evidence. <a class="underline" href="{% url 'methodology' %}">Methodology and limitations</a>.</p>
+{% if can_edit %}<p class="mt-3"><a class="btn-secondary btn-sm" href="/admin/politics/influenceassessment/add/">Create an assessment</a></p>{% endif %}
+{% endblock %}

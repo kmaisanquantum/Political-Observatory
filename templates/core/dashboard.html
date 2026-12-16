@@ -1,11 +1,54 @@
 {% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Overview · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-1">Overview Dashboard</h1>
-<p class="text-slate-500 mb-6">Only verified records are counted. No demonstration data is loaded.</p>
-<div class="grid gap-4 sm:grid-cols-3">
-  <div class="rounded bg-white p-4 shadow-sm"><div class="text-3xl font-semibold">{{ party_count }}</div><div class="text-sm text-slate-500">Verified parties</div></div>
-  <div class="rounded bg-white p-4 shadow-sm"><div class="text-3xl font-semibold">{{ politician_count }}</div><div class="text-sm text-slate-500">Verified politicians</div></div>
-  <div class="rounded bg-white p-4 shadow-sm"><div class="text-lg font-semibold">{% if current_term %}{{ current_term }}{% else %}Not configured{% endif %}</div><div class="text-sm text-slate-500">Current parliamentary term{% if current_term and current_term.total_seats %} · {{ current_term.total_seats }} seats{% endif %}</div></div>
+<h1 class="page-title">Overview dashboard</h1>
+<p class="page-lede">Counts cover verified records only. No demonstration or placeholder political data is loaded: an empty
+dashboard means the evidence base is empty, not that the platform is broken.</p>
+
+<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="card card-body">
+    <div class="text-3xl font-semibold tabular-nums">{{ party_count }}</div>
+    <div class="muted">Verified parties</div>
+  </div>
+  <div class="card card-body">
+    <div class="text-3xl font-semibold tabular-nums">{{ politician_count }}</div>
+    <div class="muted">Verified politicians</div>
+  </div>
+  <div class="card card-body">
+    <div class="text-3xl font-semibold tabular-nums">{{ seat_count }}</div>
+    <div class="muted">Verified parliamentary memberships</div>
+  </div>
+  <div class="card card-body">
+    <div class="text-lg font-semibold">{% if current_term %}{{ current_term }}{% else %}Not configured{% endif %}</div>
+    <div class="muted">Current term{% if current_term and current_term.total_seats %} · {{ current_term.total_seats }} seats{% endif %}</div>
+  </div>
 </div>
-<p class="mt-6 text-sm text-slate-500">Government composition, scenarios, alerts and reports appear here as their modules are built (Phases 2–7).</p>
+
+{% if not has_verified_data %}
+  <div class="mt-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+    <p class="font-medium">No verified political data yet.</p>
+    <p class="mt-1">Records start as drafts. An analyst or administrator must verify them with a source before they
+      appear publicly. Use <a class="underline" href="/admin/">Administration</a> to add and verify records.</p>
+  </div>
+{% endif %}
+
+<h2 class="section-title">Recent elections</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Election</th><th>Type</th><th>Polling</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for e in elections %}
+        <tr>
+          <td><a class="underline" href="{% url 'election_detail' e.pk %}">{{ e.name }}</a></td>
+          <td>{{ e.get_election_type_display }}</td>
+          <td>{{ e.polling_start|short_date }}{% if e.polling_end %} – {{ e.polling_end|short_date }}{% endif %}</td>
+          <td>{% if e.is_upcoming %}Upcoming{% else %}Past{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No verified elections recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

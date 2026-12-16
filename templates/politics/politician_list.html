@@ -1,10 +1,21 @@
 {% extends "base.html" %}
+{% block title %}Politicians and MPs · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-4">Politicians and MPs</h1>
-<input name="q" value="{{ request.GET.q }}" placeholder="Search by name" class="border rounded px-3 py-2 mb-4 w-full max-w-sm"
-  hx-get="{% url 'politician_list' %}" hx-trigger="keyup changed delay:300ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
-<div id="rows" class="bg-white rounded shadow-sm divide-y">
-  {% for p in politicians %}<a class="block p-3 hover:bg-slate-50" href="{% url 'politician_detail' p.pk %}">{{ p.full_name }}</a>
-  {% empty %}<div class="p-3 text-slate-500">No verified politicians yet.</div>{% endfor %}
+<h1 class="page-title">Politicians and MPs</h1>
+<p class="page-lede">Only verified records are listed. Party and seat history is never overwritten: each change is a
+dated row with its own source.</p>
+<form method="get" class="mt-4 flex max-w-md gap-2" role="search">
+  <label class="sr-only" for="q">Search by name</label>
+  <input id="q" name="q" value="{{ request.GET.q }}" class="input" placeholder="Search by name"
+         hx-get="{% url 'politician_list' %}" hx-trigger="keyup changed delay:400ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
+  <button class="btn-secondary" type="submit">Search</button>
+</form>
+<div id="rows" class="mt-4 card divide-y divide-ink-100">
+  {% for p in politicians %}
+    <a class="block px-4 py-3 text-sm hover:bg-ink-50" href="{% url 'politician_detail' p.pk %}">{{ p.full_name }}</a>
+  {% empty %}
+    <div class="card-body text-sm text-ink-600">No verified politicians yet.</div>
+  {% endfor %}
 </div>
+{% include "_pagination.html" %}
 {% endblock %}

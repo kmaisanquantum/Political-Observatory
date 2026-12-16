@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ coalition.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'coalition_list' %}">Coalitions</a> / {{ coalition.name }}</nav>
+<h1 class="page-title mt-1">{{ coalition.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  {% status_badge coalition.verification_status %}
+  <span class="badge-draft">{{ coalition.get_kind_display }}</span>
+  {% if coalition.term %}<span class="badge-draft">{{ coalition.term }}</span>{% endif %}
+  <span class="badge-draft">{{ coalition.formed_date|short_date }} – {{ coalition.dissolved_date|short_date|default:"present" }}</span>
+</div>
+{% if coalition.description %}<p class="page-lede">{{ coalition.description }}</p>{% endif %}
+
+<h2 class="section-title">Membership</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Party</th><th>Role</th><th>From</th><th>To</th><th>Source</th></tr></thead>
+    <tbody>
+      {% for m in memberships %}
+        <tr>
+          <td><a class="underline" href="{% url 'party_detail' m.party.pk %}">{{ m.party.name }}</a></td>
+          <td>{{ m.get_role_display }}</td>
+          <td>{{ m.start_date|short_date }}</td>
+          <td>{{ m.end_date|short_date|default:"present" }}</td>
+          <td class="text-xs text-ink-500">{{ m.source_reference|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified members.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Seats held</h2>
+{% if seats.has_data %}
+  <div class="card card-body">
+    <p class="text-sm">The member parties hold <strong>{{ seats.by_party|length }}</strong> recorded seat group{{ seats.by_party|length|pluralize }}
+      out of {{ seats.total_seats }} verified seats in {{ seats.term }}.</p>
+    <table class="table mt-3">
+      <thead><tr><th>Party</th><th class="text-right">Seats</th></tr></thead>
+      <tbody>
+        {% for row in seats.by_party %}
+          <tr><td>{{ row.party.name }}</td><td class="text-right tabular-nums">{{ row.seats }}</td></tr>
+        {% empty %}
+          <tr><td colspan="2" class="text-ink-500">No seats recorded for member parties.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <div class="card card-body text-sm text-ink-600">Insufficient data: no verified seat records for this coalition's term.</div>
+{% endif %}
+{% if user.can_view_analyst_notes and coalition.analyst_notes %}
+  <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+  <p class="card card-body whitespace-pre-line border-amber-300 bg-amber-50 text-sm">{{ coalition.analyst_notes }}</p>
+{% endif %}
+{% record_annotations coalition %}
+{% endblock %}

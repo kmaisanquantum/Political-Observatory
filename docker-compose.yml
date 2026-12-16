@@ -1,20 +1,82 @@
+# PNG Political Observatory - Coolify / Docker Compose stack.
+#
+# No published host ports: Coolify's Traefik proxy terminates TLS and routes to
+# the `web` container on the exposed port. For local runs use
+# `docker compose -f docker-compose.yml -f docker-compose.local.yml up --build`.
+#
+# All secrets come from ${VAR} placeholders so they are set in Coolify's
+# Environment tab (or in a local .env / --env-file).
+name: pngpo
+
 services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pngpo-web:latest
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+      DJANGO_SECURE_COOKIES: ${DJANGO_SECURE_COOKIES:-1}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-0}
+      DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-31536000}
+      DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-1}
+      DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-0}
+      PNGPO_SITE_NAME: ${PNGPO_SITE_NAME:-PNG Political Observatory}
+      PNGPO_SITE_URL: ${PNGPO_SITE_URL:-https://observatory.example.org}
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+      DB_ENGINE: ${DB_ENGINE:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-pngpo}
+      POSTGRES_USER: ${POSTGRES_USER:-pngpo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_HOST: ${POSTGRES_HOST:-db}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      DB_WAIT_TIMEOUT: ${DB_WAIT_TIMEOUT:-60}
+      DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+      DJANGO_RATELIMIT_ENABLED: ${DJANGO_RATELIMIT_ENABLED:-1}
+      OCR_ENABLED: ${OCR_ENABLED:-0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+      - private_media:/app/private_media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  # Coolify-managed PostgreSQL: delete this service, set POSTGRES_HOST to the
+  # Coolify database's internal host, and set POSTGRES_* in the Environment tab.
   db:
     image: postgis/postgis:16-3.4
-    env_file: .env
-    volumes: [pgdata:/var/lib/postgresql/data]
-  web:
-    build: .
-    env_file: .env
-    depends_on: [db]
-    volumes: [media:/app/media, static:/app/staticfiles]
-    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
-  nginx:
-    image: nginx:1.27
-    depends_on: [web]
-    ports: ["80:80"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pngpo}
+      POSTGRES_USER: ${POSTGRES_USER:-pngpo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     volumes:
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - media:/app/media:ro
-      - static:/app/staticfiles:ro
-volumes: {pgdata: {}, media: {}, static: {}}
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pngpo} -d ${POSTGRES_DB:-pngpo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  media:
+  private_media:

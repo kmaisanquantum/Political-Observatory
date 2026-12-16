@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ department }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'public_money' %}">Public money</a> / <a class="underline" href="{% url 'department_list' %}">Departments</a> / {{ department }}</nav>
+<h1 class="page-title mt-1">{{ department }}</h1>
+{% if department.description %}<p class="page-lede">{{ department.description }}</p>{% endif %}
+
+<h2 class="section-title">Budget allocations</h2>
+<div class="card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Fiscal year</th><th class="text-right">Amount</th><th>Category</th><th>Evidence</th></tr></thead>
+    <tbody>
+      {% for allocation in allocations %}
+        <tr>
+          <td>{{ allocation.fiscal_year }}</td>
+          <td class="text-right tabular-nums">{{ allocation.amount|money:allocation.currency }}</td>
+          <td>{{ allocation.category|default:"—" }}</td>
+          <td class="text-xs">{{ allocation.evidence_reference }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No verified allocations.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Projects</h2>
+<div class="card divide-y divide-ink-100">
+  {% for project in projects %}
+    <a class="card-body block text-sm hover:bg-ink-50" href="{% url 'project_detail' project.pk %}">
+      {{ project.name }} <span class="muted">{{ project.get_status_display }}</span>
+    </a>
+  {% empty %}
+    <div class="card-body text-sm text-ink-500">No verified projects.</div>
+  {% endfor %}
+</div>
+
+<h2 class="section-title">Procurement</h2>
+<div class="card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Reference</th><th>Contractor</th><th class="text-right">Value</th><th>Awarded</th></tr></thead>
+    <tbody>
+      {% for contract in contracts %}
+        <tr>
+          <td>{{ contract.reference }}</td>
+          <td>{{ contract.contractor }}</td>
+          <td class="text-right tabular-nums">{% if contract.value %}{{ contract.value|money:contract.currency }}{% else %}—{% endif %}</td>
+          <td>{{ contract.awarded_date|short_date|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No verified contracts.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Audit and accountability</h2>
+<div class="card divide-y divide-ink-100">
+  {% for report in audit_reports %}
+    <div class="card-body text-sm">{{ report.title }} <span class="muted">{{ report.auditor }}</span></div>
+  {% endfor %}
+  {% for record in records %}
+    <a class="card-body block text-sm hover:bg-ink-50" href="{% url 'accountability_detail' record.pk %}">
+      {{ record.title }} {% stage_badge record.stage %}
+    </a>
+  {% endfor %}
+  {% if not audit_reports and not records %}
+    <div class="card-body text-sm text-ink-500">No verified audit or accountability records for this department.</div>
+  {% endif %}
+</div>
+{% record_annotations department %}
+{% endblock %}

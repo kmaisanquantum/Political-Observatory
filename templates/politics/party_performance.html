@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Party performance · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Party performance</h1>
+<p class="page-lede">Electoral popularity (votes won at an election) is shown separately from parliamentary weight
+(verified seats held in the term). The two are different measures and are never combined into one score.</p>
+
+<form method="get" class="mt-4 flex flex-wrap items-end gap-2">
+  <div>
+    <label class="label" for="election">Election</label>
+    <select id="election" name="election" class="input">
+      {% for e in elections %}
+        <option value="{{ e.pk }}" {% if selected_election and e.pk == selected_election.pk %}selected{% endif %}>{{ e.name }}</option>
+      {% empty %}
+        <option value="">No verified elections</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button class="btn-secondary" type="submit">Show</button>
+  <a class="btn-secondary" href="{% url 'electorate_map' %}">Map</a>
+</form>
+
+{% if not performance.election %}
+  <div class="mt-4 card card-body text-sm text-ink-600">Insufficient data: no verified election results have been recorded.</div>
+{% else %}
+  <p class="mt-4 text-sm text-ink-600">
+    {{ performance.election.name }} · {{ performance.total_votes }} verified votes recorded
+    {% if performance.previous_election %}· compared with {{ performance.previous_election.name }}{% endif %}
+    {% if term %}· parliamentary seats from {{ term }}{% endif %}
+  </p>
+  <div class="mt-2 card overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Party</th><th class="text-right">Contests</th><th class="text-right">Seats won</th>
+          <th class="text-right">Seat change</th><th class="text-right">Votes</th><th class="text-right">Vote share</th>
+          <th class="text-right">Parliamentary seats</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in performance.rows %}
+          <tr>
+            <td>{% if row.party %}<a class="underline" href="{% url 'party_detail' row.party.pk %}">{{ row.party_name }}</a>{% else %}{{ row.party_name }}{% endif %}</td>
+            <td class="text-right tabular-nums">{{ row.contests }}</td>
+            <td class="text-right tabular-nums">{{ row.wins }}</td>
+            <td class="text-right tabular-nums">
+              {% if row.seat_change is not None %}{% if row.seat_change > 0 %}+{% endif %}{{ row.seat_change }}{% else %}—{% endif %}
+            </td>
+            <td class="text-right tabular-nums">{{ row.votes }}</td>
+            <td class="text-right tabular-nums">{% if row.vote_share is not None %}{{ row.vote_share|pct }}{% else %}—{% endif %}</td>
+            <td class="text-right tabular-nums">{% if row.parliamentary_seats is not None %}{{ row.parliamentary_seats }}{% else %}—{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-ink-500">No verified results for this election.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-3 text-xs text-ink-500">Seat change compares declared winners with the previous verified election. “—” means
+    insufficient data, not zero. Vote share is of verified votes recorded, not of enrolled voters. Parliamentary seats
+    count verified memberships only, so a party with unverified seat records may show fewer seats than it holds.</p>
+{% endif %}
+{% endblock %}

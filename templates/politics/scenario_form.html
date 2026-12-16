@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Edit assumptions · {{ object.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Edit scenario assumptions</h1>
+<p class="page-lede">{{ object.name }} · {{ object.get_kind_display }}. Saving stores a new forecast snapshot and
+recomputes the probability from verified seats.</p>
+
+<form method="post" class="card card-body mt-4 max-w-3xl space-y-5">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm">{{ form.non_field_errors }}</div>{% endif %}
+
+  <fieldset class="space-y-3">
+    <legend class="text-sm font-semibold">Scenario</legend>
+    {% for field in form %}{% if field.name in "name,kind,election,term,description,confidence,key_actors,key_actors_note" %}
+      <div>
+        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endif %}{% endfor %}
+  </fieldset>
+
+  <fieldset class="space-y-3 border-t border-ink-100 pt-4">
+    <legend class="text-sm font-semibold">Model assumptions</legend>
+    {% for field in form %}{% if field.name in "majority_threshold,logistic_slope,effective_seats_factor,minimum_seat_coverage,bloc_parties,seat_transfers" %}
+      <div>
+        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+        {{ field.errors }}
+      </div>
+    {% endif %}{% endfor %}
+  </fieldset>
+
+  <fieldset class="space-y-3 border-t border-ink-100 pt-4">
+    <legend class="text-sm font-semibold">Evidence and notes</legend>
+    {% for field in form %}{% if field.name in "supporting_evidence,contradictory_evidence,assumptions_note" %}
+      <div>
+        <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endif %}{% endfor %}
+  </fieldset>
+
+  <div class="flex gap-2">
+    <button class="btn-primary" type="submit">Save and recompute</button>
+    <a class="btn-secondary" href="{% url 'scenario_detail' object.pk %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Media intelligence · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Media intelligence</h1>
+<p class="page-lede">Public statements and media references. We store a link, a date and a short note in our own words.
+Full article text is never copied or republished.</p>
+
+<h2 class="section-title">Public statements</h2>
+<div class="card divide-y divide-ink-100">
+  {% for statement in statements %}
+    <div class="card-body text-sm">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <time datetime="{{ statement.date|date:'Y-m-d' }}">{{ statement.date|short_date }}</time>
+        {% status_badge statement.claim_basis statement.get_claim_basis_display %}
+        {% if statement.venue %}<span class="text-ink-500">{{ statement.venue }}</span>{% endif %}
+      </div>
+      <p class="mt-1 font-medium">
+        {% if statement.speaker %}<a class="underline" href="{% url 'politician_detail' statement.speaker.pk %}">{{ statement.speaker.full_name }}</a>{% else %}{{ statement.speaker_text }}{% endif %}
+        {% if statement.topic %} · {{ statement.topic }}{% endif %}
+      </p>
+      <p class="mt-1 text-ink-700">{{ statement.paraphrase }}</p>
+      {% if statement.verbatim_quote %}<blockquote class="mt-2 border-l-2 border-ink-200 pl-3 text-xs italic text-ink-600">“{{ statement.verbatim_quote }}”</blockquote>{% endif %}
+      {% if statement.source_url %}<p class="mt-1 text-xs"><a class="underline" href="{{ statement.source_url }}" rel="noopener noreferrer nofollow" target="_blank">Source</a></p>{% endif %}
+    </div>
+  {% empty %}
+    <div class="card-body text-sm text-ink-500">No verified statements.</div>
+  {% endfor %}
+</div>
+
+<h2 class="section-title">Media references</h2>
+<div class="card divide-y divide-ink-100">
+  {% for article in articles %}
+    <div class="card-body text-sm">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <time datetime="{{ article.published_date|date:'Y-m-d' }}">{{ article.published_date|short_date|default:"date not recorded" }}</time>
+        <span class="text-ink-500">{{ article.publication }}</span>
+      </div>
+      <p class="mt-1"><a class="underline font-medium" href="{{ article.url }}" rel="noopener noreferrer nofollow" target="_blank">{{ article.title }}</a></p>
+      {% if article.summary %}<p class="mt-1 text-ink-600">{{ article.summary }}</p>{% endif %}
+    </div>
+  {% empty %}
+    <div class="card-body text-sm text-ink-500">No media references recorded.</div>
+  {% endfor %}
+</div>
+{% endblock %}

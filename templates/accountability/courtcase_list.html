@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Court cases · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'accountability_list' %}">Corruption watch</a> / Court cases</nav>
+<h1 class="page-title mt-1">Court cases</h1>
+<p class="page-lede">Proceedings, convictions, acquittals and dismissals are separate stages and are never merged.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Case</th><th>Court</th><th>Stage</th><th>Filed</th><th>Decision</th><th>Subject</th></tr></thead>
+    <tbody>
+      {% for case in cases %}
+        <tr>
+          <td>{{ case.case_number }}</td>
+          <td>{{ case.court }}</td>
+          <td>{% stage_badge case.stage %}</td>
+          <td>{{ case.filed_date|short_date|default:"—" }}</td>
+          <td>{{ case.decision_date|short_date|default:"—" }}</td>
+          <td>{{ case.subject_politician|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No verified court cases.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

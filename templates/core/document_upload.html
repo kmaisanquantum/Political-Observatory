@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Upload document · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Upload an evidence document</h1>
+<p class="page-lede">Files are stored privately, text is extracted automatically (PDF, DOCX, CSV, XLSX, text, HTML; OCR
+when enabled), and the document waits in the analyst review queue. Identical files are detected by SHA-256.</p>
+<form method="post" enctype="multipart/form-data" class="card card-body mt-4 max-w-2xl space-y-4">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+    <div>
+      <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <div class="flex gap-2">
+    <button class="btn-primary" type="submit">Upload and extract</button>
+    <a class="btn-secondary" href="{% url 'document_review_queue' %}">Review queue</a>
+  </div>
+</form>
+<p class="mt-3 text-xs text-ink-500">Accepted: PDF, DOCX, CSV, XLSX, TXT, MD, HTML, JSON (and images when OCR is enabled).
+Maximum size is configured by DOCUMENT_MAX_BYTES.</p>
+{% endblock %}

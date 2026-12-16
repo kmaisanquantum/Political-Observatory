@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Audit reports · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'accountability_list' %}">Corruption watch</a> / Audit reports</nav>
+<h1 class="page-title mt-1">Audit reports</h1>
+<p class="page-lede">Published audit findings, with the report cited. Each report links to the contracts it names only
+where the link itself has a documentary reference.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Report</th><th>Auditor</th><th>Department</th><th>Published</th><th>Stage</th></tr></thead>
+    <tbody>
+      {% for report in reports %}
+        <tr>
+          <td>{{ report.title }}{% if report.report_number %} <span class="muted">({{ report.report_number }})</span>{% endif %}</td>
+          <td>{{ report.auditor }}</td>
+          <td>{{ report.department|default:"—" }}</td>
+          <td>{{ report.published_date|short_date|default:"—" }}</td>
+          <td>{% stage_badge report.stage %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified audit reports.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

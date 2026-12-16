@@ -1,0 +1,46 @@
+{% load pngpo %}
+{% if corrections %}
+  <h2 class="section-title">Corrections</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for c in corrections %}
+      <div class="card-body text-sm">
+        <p class="font-medium">{{ c.summary }}</p>
+        <p class="mt-1 text-ink-600">{{ c.detail }}</p>
+        {% if c.resolution_note %}<p class="mt-1 text-ink-600"><strong>Resolution:</strong> {{ c.resolution_note }}</p>{% endif %}
+        <p class="mt-1 text-xs text-ink-500">Accepted {{ c.resolved_at|short_date }}</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if replies %}
+  <h2 class="section-title">Right of reply</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for r in replies %}
+      <div class="card-body text-sm">
+        <p class="font-medium">{{ r.respondent_name }}{% if r.respondent_role %} · {{ r.respondent_role }}{% endif %}</p>
+        <p class="mt-1 whitespace-pre-line text-ink-700">{{ r.response_text }}</p>
+        <p class="mt-1 text-xs text-ink-500">Published {{ r.published_at|short_date }}</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if can_view_notes %}
+  <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+  <div class="card divide-y divide-ink-100 border-amber-300 bg-amber-50">
+    {% for n in notes %}
+      <div class="card-body text-sm">
+        <p class="whitespace-pre-line">{{ n.body }}</p>
+        <p class="mt-1 text-xs text-ink-500">{{ n.author|default:"unknown" }} · {{ n.created_at|short_date }}{% if n.pinned %} · pinned{% endif %}</p>
+      </div>
+    {% empty %}
+      <div class="card-body text-sm text-ink-600">No analyst notes.</div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<div class="mt-4 flex flex-wrap gap-3 text-xs">
+  <a class="underline" href="{% url 'correction_new' %}?ct={{ content_type.app_label }}.{{ content_type.model }}&amp;id={{ record.pk }}">Request a correction</a>
+  <a class="underline" href="{% url 'right_of_reply_new' %}?ct={{ content_type.app_label }}.{{ content_type.model }}&amp;id={{ record.pk }}">Submit a right of reply</a>
+</div>

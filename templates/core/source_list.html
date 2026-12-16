@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Data sources · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-2">
+  <h1 class="page-title">Data sources</h1>
+  <div class="flex gap-2">
+    {% if can_edit %}<a class="btn-primary btn-sm" href="{% url 'source_create' %}">Add source</a>{% endif %}
+    {% if user.can_edit_records %}<a class="btn-secondary btn-sm" href="{% url 'document_upload' %}">Upload document</a>{% endif %}
+  </div>
+</div>
+<p class="page-lede">Every record in the observatory traces back to a source. Automated collection only runs where the
+analyst has recorded the robots.txt and copyright position, and it never bypasses authentication or technical
+protections.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Source</th><th>Category</th><th>Frequency</th><th>Robots / copyright note</th><th>Last success</th></tr></thead>
+    <tbody>
+      {% for source in sources %}
+        <tr>
+          <td>
+            {% if source.url %}<a class="underline" href="{{ source.url }}" rel="noopener noreferrer nofollow" target="_blank">{{ source.name }}</a>{% else %}{{ source.name }}{% endif %}
+          </td>
+          <td>{{ source.get_category_display }}</td>
+          <td>{{ source.collection_frequency|default:"manual" }}</td>
+          <td class="text-xs text-ink-600">{{ source.robots_policy|default:"not recorded" }}</td>
+          <td class="text-xs">{{ source.last_success_at|short_date|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No sources registered.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

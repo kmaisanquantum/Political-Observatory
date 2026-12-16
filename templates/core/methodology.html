@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Methodology and limitations · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Methodology and limitations</h1>
+<p class="page-lede">This page states how records are sourced, classified and scored. It is deliberately conservative:
+where the evidence base is thin, the platform shows “insufficient data” rather than a number.</p>
+
+<h2 class="section-title">1. Provenance and verification</h2>
+<div class="card card-body prose-note">
+  <p>Every substantive record stores a source, a source reference (page, document, case or contract number) and a
+    verification status. Records begin as drafts. Only analysts, administrators and super administrators can verify a
+    record, and the verifier and timestamp are stored.</p>
+  <ul class="list-disc space-y-1 pl-5">
+    <li><strong>Draft</strong> – created, not reviewed.</li>
+    <li><strong>Pending review</strong> – submitted, awaiting a verifier.</li>
+    <li><strong>Verified</strong> – the record accurately reflects the cited evidence. Only these appear publicly.</li>
+    <li><strong>Rejected</strong> – evidence did not support the record.</li>
+    <li><strong>Archived</strong> – retained for audit but not current.</li>
+  </ul>
+  <p>Verification means the record is a faithful transcription of its source. It does not upgrade the underlying claim.
+    That is what the claim basis is for.</p>
+</div>
+
+<h2 class="section-title">2. Claim basis</h2>
+<div class="card card-body prose-note">
+  <p>Relationships, assessments and links are labelled with one of four claim bases:</p>
+  <ul class="list-disc space-y-1 pl-5">
+    <li><span class="badge-verified">Verified</span> documented by an official or primary record.</li>
+    <li><span class="badge-pending">Reported</span> stated by a named source or publication, not independently confirmed.</li>
+    <li><span class="badge-analytical">Analytical inference</span> the analyst's interpretation of patterns in the evidence.</li>
+    <li><span class="badge-unverified">Unverified claim</span> asserted but unsupported by evidence held by the observatory.</li>
+  </ul>
+  <p>An inference is never presented as a fact, and an allegation is never presented as a finding.</p>
+</div>
+
+<h2 class="section-title">3. Accountability classification</h2>
+<div class="card card-body prose-note">
+  <p>Accountability records use eight stages: Allegation, Reported concern, Investigation commenced, Official findings,
+    Court proceedings, Conviction, Acquittal, Dismissed or withdrawn. The stage is shown on every record. A person under
+    investigation has not been found to have done anything wrong; the platform never merges stages.</p>
+</div>
+
+<h2 class="section-title">4. Influence assessments</h2>
+<div class="card card-body prose-note">
+  <p>Influence scores are a structured analytical estimate. They are not a measurement of influence and not an
+    objective quantity. Each assessment records the author, the sources, the dimensions and weights used, and the
+    approver. Scores are 0–100 per dimension and combined as a weighted mean over the active dimensions; the platform
+    also shows coverage, the share of active dimensions that were actually scored.</p>
+  <p>Workflow: an analyst drafts the assessment with sources, submits it, and a different analyst with verification
+    rights approves or rejects it. An approved assessment must record its approver, and authors cannot approve their own
+    work. Only approved assessments are public.</p>
+  {% if influence_dimensions %}
+    <table class="table mt-3">
+      <thead><tr><th>Dimension</th><th class="text-right">Default weight</th></tr></thead>
+      <tbody>
+        {% for d in influence_dimensions %}
+          <tr><td>{{ d.label }}</td><td class="text-right tabular-nums">{{ d.weight }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No influence dimensions are configured yet.</p>
+  {% endif %}
+  <p class="mt-3"><strong>Limitations.</strong> Weights are judgement calls set by the observatory and can be changed;
+    changing them changes the ranking. The model cannot observe informal power that is not documented, and it inherits
+    the gaps and biases of its sources. Scores are comparable within one assessment version only.</p>
+</div>
+
+<h2 class="section-title">5. Government formation forecasts</h2>
+<div class="card card-body prose-note">
+  <p>The forecast model is deterministic and configurable. It counts seats from verified parliamentary membership
+    records, assigns each seat to a scenario bloc using documented party affiliation, applies analyst-set transfer
+    assumptions, and converts the resulting bloc size into a probability with a logistic function of the distance from
+    the majority threshold.</p>
+  <dl class="grid gap-2 sm:grid-cols-2">
+    <div><dt class="font-medium">Methodology version</dt><dd>{{ forecast_model.version }}</dd></div>
+    <div><dt class="font-medium">Majority threshold</dt><dd>{{ forecast_model.majority_threshold|pct:0 }} of seats</dd></div>
+    <div><dt class="font-medium">Logistic slope</dt><dd>{{ forecast_model.logistic_slope }}</dd></div>
+    <div><dt class="font-medium">Probability (A, B, C)</dt><dd>p = 1 / (1 + exp(−slope × (bloc share − threshold)))</dd></div>
+    <div><dt class="font-medium">Probability (D, kingmaker)</dt><dd>p = P(bloc below threshold) × P(largest rival below threshold)</dd></div>
+    <div><dt class="font-medium">Minimum verified coverage</dt><dd>{{ forecast_model.minimum_seat_coverage|pct:0 }} of the term's configured seats</dd></div>
+    <div><dt class="font-medium">Effective seats factor</dt><dd>{{ forecast_model.effective_seats_factor }}</dd></div>
+  </dl>
+  <p class="mt-3"><strong>Limitations.</strong> The model has no polling input, does not model individual electorates
+    beyond their verified seat holder, and treats analyst assumptions as data. Probability is a statement about the
+    scenario's arithmetic under those assumptions, not a prediction of the election outcome. When verified seat data,
+    minimum coverage or bloc assignment is missing, the platform shows “insufficient data” instead of a probability.
+    Every save of the assumptions stores an immutable snapshot, so the numbers a report cited can be reproduced.</p>
+</div>
+
+<h2 class="section-title">6. Risk scores</h2>
+<div class="card card-body prose-note">
+  <p>A political risk score is a weighted mean of the latest analyst reading per active indicator, using weights set by
+    an analyst in the indicator registry. Each risk can override the default thresholds ({{ risk_thresholds }}) and
+    readings are dated and carry an evidence reference. A reading above the analyst's threshold raises an
+    <em>intelligence alert</em> only when the level changes, and the alert stores the readings that triggered it.</p>
+  <p><strong>Limitations.</strong> The score is an analytical estimate, not a measurement. It is only as good as the
+    indicators chosen and the readings entered, it is sensitive to weights, and it is not comparable across risks with
+    different indicator sets. Where fewer than half of the active indicators have a reading, the platform withholds the
+    score and shows “insufficient data”. Alerts are internal analyst tools and are not published.</p>
+</div>
+
+<h2 class="section-title">7. Reports</h2>
+<div class="card card-body prose-note">
+  <p>Reports are generated from verified records only. Each report carries an executive summary, findings with links to
+    the records they describe, its sources, a confidence level with a note explaining it, and a publication date. A
+    report is a draft until an analyst with verification rights publishes it. Counts in a report are counts of records,
+    not statements about the world: an empty dataset produces “insufficient data”, never a zero that looks like a
+    finding.</p>
+</div>
+
+<h2 class="section-title">8. Documents and the AI assistant</h2>
+<div class="card card-body prose-note">
+  <p>Uploaded documents are private, hashed (SHA-256) for duplicate detection, and text is extracted for search. Only
+    documents an analyst has approved are searchable or retrievable. Search uses PostgreSQL full-text search when the
+    database is PostgreSQL and falls back to a portable substring match otherwise; embeddings are optional and never
+    required.</p>
+  <p>The assistant answers only from the retrieved documents and cites them with their dates. Citation markers are
+    validated in code: a marker that does not match a retrieved document is removed and reported. When the documents do
+    not answer the question, it says so. When no language-model provider is configured or the provider fails, it falls
+    back to showing the matching passages and labels the output as search results, not an answer. The assistant is not a
+    source, and its output is never presented as a finding.</p>
+</div>
+
+<h2 class="section-title">9. Corrections and right of reply</h2>
+<div class="card card-body prose-note">
+  <p>Anyone may request a correction or submit a right of reply against a published record. Submissions are reviewed by
+    an analyst. Accepted corrections are published on the record with the resolution note; declined replies are retained
+    in the audit trail but not published.</p>
+</div>
+{% endblock %}

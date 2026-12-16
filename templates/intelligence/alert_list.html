@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Intelligence alerts · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Intelligence alerts</h1>
+<p class="page-lede">Raised when a risk's level changes. Each alert stores the readings that triggered it.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Raised</th><th>Risk</th><th>Level</th><th class="text-right">Score</th><th>Message</th><th>Acknowledged</th></tr></thead>
+    <tbody>
+      {% for alert in alerts %}
+        <tr>
+          <td class="text-xs">{{ alert.created_at|short_date }}</td>
+          <td><a class="underline" href="{% url 'risk_detail' alert.risk.pk %}">{{ alert.risk.name }}</a></td>
+          <td><span class="badge-draft">{{ alert.get_level_display }}</span></td>
+          <td class="text-right tabular-nums">{% if alert.score is not None %}{{ alert.score|floatformat:1 }}{% else %}—{% endif %}</td>
+          <td class="text-sm">{{ alert.message }}</td>
+          <td class="text-xs">{{ alert.acknowledged_by|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No alerts.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

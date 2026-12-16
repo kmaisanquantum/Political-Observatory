@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Political risk · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Political risk</h1>
+<p class="page-lede">Risk scores are weighted means of analyst readings on configurable indicators, bucketed by
+configurable thresholds. They are estimates with stated coverage, not measurements. Where too few indicators have a
+reading, no score is shown.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Risk</th><th>Category</th><th>Level</th><th class="text-right">Score</th><th class="text-right">Coverage</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a class="underline" href="{% url 'risk_detail' row.risk.pk %}">{{ row.risk.name }}</a></td>
+          <td>{{ row.risk.get_category_display }}</td>
+          <td>{% if row.computed.score is not None %}<span class="badge-draft">{{ row.computed.level|capfirst }}</span>{% else %}<span class="text-amber-700">insufficient data</span>{% endif %}</td>
+          <td class="text-right tabular-nums">{% if row.computed.score is not None %}{{ row.computed.score|floatformat:1 }}/100{% else %}—{% endif %}</td>
+          <td class="text-right tabular-nums">{% widthratio row.computed.coverage 1 100 %}%</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified risks.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if user.can_view_analyst_notes %}
+  <p class="mt-3"><a class="btn-secondary btn-sm" href="{% url 'alert_list' %}">Intelligence alerts</a></p>
+{% endif %}
+{% endblock %}

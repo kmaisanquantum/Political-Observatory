@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Election workspaces · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Election workspaces</h1>
+<p class="page-lede">Working spaces for upcoming elections. Each shows configured dates and how ready the observatory's
+verified data is. No workspace predicts a result.</p>
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>Workspace</th><th>Polling</th><th>Term</th><th>Focus electorates</th></tr></thead>
+    <tbody>
+      {% for w in workspaces %}
+        <tr>
+          <td><a class="underline" href="{% url 'workspace_detail' w.slug %}">{{ w.name }}</a></td>
+          <td>{{ w.polling_start|short_date|default:"not set" }}{% if w.polling_end %} – {{ w.polling_end|short_date }}{% endif %}</td>
+          <td>{{ w.term|default:"—" }}</td>
+          <td>{{ w.focus_electorates.count }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No published workspaces. Analysts create them in Administration → Election workspaces.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
