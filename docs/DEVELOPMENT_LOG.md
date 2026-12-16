@@ -199,3 +199,9 @@
   reports the database ok, a report generated in the container publishes and exports to PDF/XLSX/CSV.
 - Mobile layout checked with headless Chromium at 390 px: the navigation collapses to a menu button, cards
   stack, and tables scroll inside their containers without page-level horizontal overflow.
+
+## Acceptance checks (2026-12-16)
+- Added `apps/accounts/tests.py` (12 tests) so the auth and role matrix is covered directly: default public role,
+  each capability property per role, staff/superuser synchronisation on save and demotion, signup always creating a
+  public account with no role field exposed, weak-password rejection, and login/logout round trips with `next`.
+- Test counts by app: accounts 12, core 26, politics 79, accountability 40, intelligence 44, reporting 23 — 224 total.
