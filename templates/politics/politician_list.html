@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Politicians and MPs</h1>
+<input name="q" value="{{ request.GET.q }}" placeholder="Search by name" class="border rounded px-3 py-2 mb-4 w-full max-w-sm"
+  hx-get="{% url 'politician_list' %}" hx-trigger="keyup changed delay:300ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
+<div id="rows" class="bg-white rounded shadow-sm divide-y">
+  {% for p in politicians %}<a class="block p-3 hover:bg-slate-50" href="{% url 'politician_detail' p.pk %}">{{ p.full_name }}</a>
+  {% empty %}<div class="p-3 text-slate-500">No verified politicians yet.</div>{% endfor %}
+</div>
+{% endblock %}

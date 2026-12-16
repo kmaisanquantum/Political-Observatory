@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">Political Parties</h1>
+<input name="q" value="{{ request.GET.q }}" placeholder="Search parties" class="border rounded px-3 py-2 mb-4 w-full max-w-sm"
+  hx-get="{% url 'party_list' %}" hx-trigger="keyup changed delay:300ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
+<div id="rows" class="bg-white rounded shadow-sm divide-y">
+  {% for p in parties %}<div class="p-3"><span class="font-medium">{{ p.name }}</span> <span class="text-slate-500">{{ p.abbreviation }}</span> · <span class="text-xs">{{ p.get_registration_status_display }}</span></div>
+  {% empty %}<div class="p-3 text-slate-500">No verified parties yet. Add and verify records in Administration.</div>{% endfor %}
+</div>
+{% endblock %}

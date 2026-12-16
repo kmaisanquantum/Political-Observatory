@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PNG Political Observatory{% endblock %}</title>
+  <!-- Tailwind via CDN for development; build and self-host for production (see README). -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+</head>
+<body class="bg-slate-50 text-slate-800" x-data="{open:false}">
+<header class="bg-slate-900 text-white">
+  <div class="flex items-center justify-between px-4 py-3">
+    <button class="lg:hidden" @click="open=!open" aria-label="Menu">&#9776;</button>
+    <a href="{% url 'dashboard' %}" class="font-semibold tracking-wide">PNG Political Observatory</a>
+    <div class="text-sm">
+      {% if user.is_authenticated %}{{ user.username }} ({{ user.get_role_display }})
+        <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="underline ml-2">Log out</button></form>
+      {% else %}<a class="underline" href="{% url 'login' %}">Log in</a> · <a class="underline" href="{% url 'signup' %}">Sign up</a>{% endif %}
+    </div>
+  </div>
+</header>
+<div class="lg:flex">
+  <nav :class="open ? 'block' : 'hidden'" class="lg:block w-full lg:w-64 bg-white border-r lg:min-h-screen p-3 text-sm">
+    {% for item in nav_items %}
+      <a href="{{ item.url }}" class="flex justify-between rounded px-3 py-2 hover:bg-slate-100 {% if not item.ready %}text-slate-400{% endif %}">
+        <span>{{ item.label }}</span>{% if not item.ready %}<span class="text-xs">P{{ item.phase }}</span>{% endif %}
+      </a>
+    {% endfor %}
+  </nav>
+  <main class="flex-1 p-4 lg:p-8">
+    {% for m in messages %}<div class="mb-3 rounded bg-blue-50 p-3">{{ m }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

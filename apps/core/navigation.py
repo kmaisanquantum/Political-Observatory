@@ -1,0 +1,20 @@
+# (slug, label, url_name or None, phase in which the module becomes functional)
+NAV = [
+    ("dashboard", "Overview Dashboard", "dashboard", 1),
+    ("landscape", "Political Landscape", None, 2),
+    ("parties", "Political Parties", "party_list", 2),
+    ("politicians", "Politicians and MPs", "politician_list", 2),
+    ("power-brokers", "Power Brokers", None, 3),
+    ("government-formation", "Government Formation", None, 3),
+    ("elections", "Election Intelligence", None, 4),
+    ("movements", "Party Movements", None, 4),
+    ("corruption-watch", "Corruption Watch", None, 5),
+    ("public-money", "Public Money", None, 5),
+    ("media", "Media Intelligence", None, 6),
+    ("performance", "Government Performance", None, 5),
+    ("risk", "Political Risk", None, 6),
+    ("ai-analyst", "AI Political Analyst", None, 6),
+    ("reports", "Reports and Research", None, 7),
+    ("sources", "Data Sources", None, 6),
+    ("administration", "Administration", None, 1),
+]

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-1">Overview Dashboard</h1>
+<p class="text-slate-500 mb-6">Only verified records are counted. No demonstration data is loaded.</p>
+<div class="grid gap-4 sm:grid-cols-3">
+  <div class="rounded bg-white p-4 shadow-sm"><div class="text-3xl font-semibold">{{ party_count }}</div><div class="text-sm text-slate-500">Verified parties</div></div>
+  <div class="rounded bg-white p-4 shadow-sm"><div class="text-3xl font-semibold">{{ politician_count }}</div><div class="text-sm text-slate-500">Verified politicians</div></div>
+  <div class="rounded bg-white p-4 shadow-sm"><div class="text-lg font-semibold">{% if current_term %}{{ current_term }}{% else %}Not configured{% endif %}</div><div class="text-sm text-slate-500">Current parliamentary term{% if current_term and current_term.total_seats %} · {{ current_term.total_seats }} seats{% endif %}</div></div>
+</div>
+<p class="mt-6 text-sm text-slate-500">Government composition, scenarios, alerts and reports appear here as their modules are built (Phases 2–7).</p>
+{% endblock %}

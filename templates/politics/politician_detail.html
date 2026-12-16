@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-2xl font-semibold mb-2">{{ politician.full_name }}</h1>
+{% if politician.photo %}<img src="{{ politician.photo.url }}" class="w-32 rounded mb-3" alt="">{% endif %}
+<p class="mb-4">{{ politician.biography }}</p>
+<h2 class="font-semibold mt-4 mb-2">Party history</h2>
+<ul class="bg-white rounded shadow-sm divide-y">
+{% for m in politician.party_memberships.all %}{% if m.verification_status == "verified" %}
+  <li class="p-3">{{ m.party|default:"Independent" }} · {{ m.start_date|default:"?" }} – {{ m.end_date|default:"present" }}{% if m.source_reference %} <span class="text-xs text-slate-500">[{{ m.source_reference }}]</span>{% endif %}</li>
+{% endif %}{% empty %}<li class="p-3 text-slate-500">No recorded history.</li>{% endfor %}
+</ul>
+<h2 class="font-semibold mt-4 mb-2">Parliamentary service</h2>
+<ul class="bg-white rounded shadow-sm divide-y">
+{% for m in politician.parliamentary_memberships.all %}{% if m.verification_status == "verified" %}
+  <li class="p-3">{{ m.term }} · {{ m.electorate }}</li>{% endif %}{% empty %}<li class="p-3 text-slate-500">No recorded service.</li>{% endfor %}
+</ul>
+{% if user.can_view_analyst_notes and politician.analyst_notes %}
+<h2 class="font-semibold mt-4 mb-2">Analyst notes (internal)</h2><p class="bg-amber-50 p-3 rounded">{{ politician.analyst_notes }}</p>{% endif %}
+{% endblock %}
