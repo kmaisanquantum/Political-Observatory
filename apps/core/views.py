@@ -183,6 +183,8 @@ class MethodologyView(TemplateView):
         ctx = super().get_context_data(**kw)
         ctx["influence_dimensions"] = _active_influence_dimensions()
         ctx["forecast_model"] = describe_model()
+        ctx["risk_thresholds"] = " · ".join(f"{level} ≥ {floor}" for level, floor in
+                                            sorted(settings.RISK_THRESHOLDS.items(), key=lambda item: item[1]))
         return ctx
 
 

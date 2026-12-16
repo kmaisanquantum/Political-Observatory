@@ -20,6 +20,15 @@ only. An empty site is a correct state.
 - Forecasts come from a transparent, configurable model with stated assumptions,
   evidence, confidence and a last-updated date. If verified seat data is
   missing, the platform shows "insufficient data" instead of a number.
+- Risk scores are weighted analyst readings against configurable thresholds,
+  with coverage shown; below the coverage rule the score is withheld.
+- Money links (office → department → project → procurement → contractor → audit
+  record) exist only where a documentary reference is recorded.
+- Media records store a link, a date and a short note — never full article text.
+- The AI assistant answers only from approved documents, validates its citations
+  in code, and falls back to plain document search when no provider is set.
+- Reports carry an executive summary, findings, sources, confidence and a
+  publication date, and are generated from verified records only.
 
 ## Quick start (local, SQLite)
 
@@ -67,8 +76,14 @@ curl -i http://localhost:8000/healthz/
 | Health check | `GET /healthz/` → 200 `{"status":"ok"}`, 503 if the DB is down |
 | Migrate | `docker compose exec web python manage.py migrate` |
 | Create admin | set `DJANGO_SUPERUSER_*`, restart, or `... createsuperuser` |
-| Backup | `scripts/backup.sh [dir]` (db dump + media tar; `BACKUP_S3_URI` uploads) |
-| Restore | `scripts/restore.sh db-<stamp>.sql.gz [media-<stamp>.tar.gz]` |
+| Backup | `scripts/backup.sh [dir]` — logical dump + media archives, checksummed manifest; `S3_BACKUP_URI` uploads |
+| Verify a backup | `python manage.py verify_backup --path <dir>` |
+| Restore | `scripts/restore.sh <backup-dir>` — verifies, takes a safety backup, then restores |
+| Physical PG dump | `scripts/pg_backup.sh [dir]` for large PostgreSQL installs |
+| Collect sources | `python manage.py collect_sources --limit 5` (robots.txt enforced) |
+| Extract documents | `python manage.py process_documents --limit 50` |
+| Draft reports | `python manage.py generate_reports` |
+| Risk alerts | `python manage.py evaluate_risk_alerts` |
 
 ## Layout
 
@@ -78,7 +93,7 @@ apps/core           provenance, claim basis, audit log, documents, corrections, 
 apps/politics       parties, politicians, electorates, elections, relationships, influence, forecasts
 apps/accountability investigations, courts, procurement, budget, policy performance, media, risk
 apps/intelligence   ingestion, extraction, document search, LLM provider layer, RAG assistant
-apps/reporting      report definitions, generators and exports
+apps/reporting      report models, generators (verified data only), PDF/Excel/CSV exports
 config/             settings (env driven), urls, wsgi
 static/             built CSS and pinned vendor assets (committed)
 docs/               deployment runbook, development log

@@ -89,7 +89,41 @@ where the evidence base is thin, the platform shows “insufficient data” rath
     Every save of the assumptions stores an immutable snapshot, so the numbers a report cited can be reproduced.</p>
 </div>
 
-<h2 class="section-title">6. Corrections and right of reply</h2>
+<h2 class="section-title">6. Risk scores</h2>
+<div class="card card-body prose-note">
+  <p>A political risk score is a weighted mean of the latest analyst reading per active indicator, using weights set by
+    an analyst in the indicator registry. Each risk can override the default thresholds ({{ risk_thresholds }}) and
+    readings are dated and carry an evidence reference. A reading above the analyst's threshold raises an
+    <em>intelligence alert</em> only when the level changes, and the alert stores the readings that triggered it.</p>
+  <p><strong>Limitations.</strong> The score is an analytical estimate, not a measurement. It is only as good as the
+    indicators chosen and the readings entered, it is sensitive to weights, and it is not comparable across risks with
+    different indicator sets. Where fewer than half of the active indicators have a reading, the platform withholds the
+    score and shows “insufficient data”. Alerts are internal analyst tools and are not published.</p>
+</div>
+
+<h2 class="section-title">7. Reports</h2>
+<div class="card card-body prose-note">
+  <p>Reports are generated from verified records only. Each report carries an executive summary, findings with links to
+    the records they describe, its sources, a confidence level with a note explaining it, and a publication date. A
+    report is a draft until an analyst with verification rights publishes it. Counts in a report are counts of records,
+    not statements about the world: an empty dataset produces “insufficient data”, never a zero that looks like a
+    finding.</p>
+</div>
+
+<h2 class="section-title">8. Documents and the AI assistant</h2>
+<div class="card card-body prose-note">
+  <p>Uploaded documents are private, hashed (SHA-256) for duplicate detection, and text is extracted for search. Only
+    documents an analyst has approved are searchable or retrievable. Search uses PostgreSQL full-text search when the
+    database is PostgreSQL and falls back to a portable substring match otherwise; embeddings are optional and never
+    required.</p>
+  <p>The assistant answers only from the retrieved documents and cites them with their dates. Citation markers are
+    validated in code: a marker that does not match a retrieved document is removed and reported. When the documents do
+    not answer the question, it says so. When no language-model provider is configured or the provider fails, it falls
+    back to showing the matching passages and labels the output as search results, not an answer. The assistant is not a
+    source, and its output is never presented as a finding.</p>
+</div>
+
+<h2 class="section-title">9. Corrections and right of reply</h2>
 <div class="card card-body prose-note">
   <p>Anyone may request a correction or submit a right of reply against a published record. Submissions are reviewed by
     an analyst. Accepted corrections are published on the record with the resolution note; declined replies are retained

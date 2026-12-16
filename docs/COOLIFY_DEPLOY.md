@@ -39,6 +39,8 @@ Paste these into the resource's **Environment Variables** tab (all are read by
 | `DJANGO_CACHE_URL` | no | `redis://…` | Needed for shared rate limits across gunicorn workers. |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | no | `openai` / … | Without a key the AI analyst falls back to database search. |
 | `OCR_ENABLED` | no | `0` | Requires the tesseract binary; the slim image does not ship it. |
+| `LLM_BASE_URL` | no | `http://ollama:11434` | Set for Ollama or a self-hosted OpenAI-compatible endpoint. |
+| `RATELIMIT_LOGIN` / `_SIGNUP` / `_API` / `_ASSISTANT` / `_DOWNLOAD` | no | `10` / `5` / `60` / `20` / `60` | Requests per minute per user or IP. |
 
 ## 3. Domain and TLS
 
@@ -79,38 +81,51 @@ Coolify marks the deployment healthy when `GET /healthz/` returns 200. The
 endpoint runs `SELECT 1`; it returns 503 with `{"status":"error"}` if the
 database is unreachable. Docker's own `HEALTHCHECK` uses the same endpoint.
 
-## 6. Backups
+## 6. Scheduled tasks
 
-Schedule a Coolify **Scheduled Task** on the `web` container (daily, 02:00 UTC):
+Create these as Coolify **Scheduled Tasks** on the `web` container. Each one is
+safe to run repeatedly and none of them publishes anything without an analyst.
+
+| Task | Command | Suggested schedule |
+| --- | --- | --- |
+| Source collection | `python manage.py collect_sources --limit 5` | daily 04:00 UTC |
+| Text extraction | `python manage.py process_documents --limit 50` | hourly |
+| Draft reports | `python manage.py generate_reports` | Monday 05:00 UTC |
+| Risk alerts | `python manage.py evaluate_risk_alerts` | daily 06:00 UTC |
+
+`collect_sources` refuses any source without a recorded robots/copyright note,
+reads `robots.txt` before every fetch, and stops on 401/403/429 instead of
+retrying with credentials. Collection only stores documents for analyst review.
+
+## 7. Backups
+
+The portable path is the logical backup command, which works on PostgreSQL and
+SQLite alike:
 
 ```sh
-sh -c "pg_dump -h $POSTGRES_HOST -U $POSTGRES_USER $POSTGRES_DB | gzip > /app/media/backups/db-$(date -u +%Y%m%d).sql.gz"
+python manage.py backup_database --dest /backups/pngpo-$(date -u +%Y%m%dT%H%M%SZ)
+python manage.py verify_backup --path /backups/pngpo-…        # checksum + parse check
 ```
 
-Better, from a machine with Docker access to the server:
+`scripts/backup.sh` wraps that with retention (default 14 copies) and an optional
+`S3_BACKUP_URI` upload. `scripts/pg_backup.sh` is the physical `pg_dump` path for
+large installations. See `docs/BACKUP_RESTORE.md` for the full runbook.
 
-```bash
-BACKUP_S3_URI=s3://pngpo-backups POSTGRES_PASSWORD=… scripts/backup.sh backups
-```
-
-`scripts/backup.sh` dumps the database and tars both media volumes, then uploads
-to S3 when `BACKUP_S3_URI` and the AWS CLI are available. Keep 30 daily, 12
-monthly copies (S3 lifecycle rule). Backups contain personal data: restrict the
+Keep 30 daily and 12 monthly copies. Backups contain personal data: restrict the
 bucket, enable SSE, and set a retention period.
 
-## 7. Restore
+## 8. Restore
 
-```bash
-scripts/restore.sh backups/db-20260101T020000Z.sql.gz backups/media-20260101T020000Z.tar.gz
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py collectstatic --noinput
+```sh
+scripts/restore.sh /backups/pngpo-20260101T020000Z
 ```
 
-Restore into a **new** Coolify resource first, check `/healthz/` and log in,
-then switch the domain. Never restore over the live database without a fresh
-backup of it.
+The script verifies the backup, takes a safety backup of the current database,
+restores the dump and unpacks the media archives. Restore into a **new** Coolify
+resource first, check `/healthz/` and log in, then switch the domain. Never
+restore over the live database without a fresh backup of it.
 
-## 8. Rollback
+## 9. Rollback
 
 1. Coolify keeps the previous image and deployment: **Deployments → previous
    successful deployment → Redeploy**.
@@ -120,7 +135,7 @@ backup of it.
 3. Application rollback without a database change is safe at any time because
    every release is built from a pinned `requirements.txt`.
 
-## 9. Local verification (same image)
+## 10. Local verification (same image)
 
 ```bash
 cp env.example .env.local   # edit secrets, set DJANGO_DEBUG=0
@@ -132,7 +147,7 @@ curl -i -H "X-Forwarded-Proto: https" http://localhost:8000/accounts/login/
 The second curl proves the app behaves as HTTPS behind a proxy: the redirect
 URL and secure-cookie flags follow `X-Forwarded-Proto`.
 
-## 10. Post-deploy checklist
+## 11. Post-deploy checklist
 
 - [ ] `/healthz/` returns `{"status":"ok"}` over https.
 - [ ] Login page loads with `Set-Cookie: … Secure; HttpOnly; SameSite=Lax`.
@@ -141,3 +156,7 @@ URL and secure-cookie flags follow `X-Forwarded-Proto`.
 - [ ] Admin login works and the audit log records the login.
 - [ ] `DJANGO_SUPERUSER_PASSWORD` removed from the environment after first boot.
 - [ ] Backup task ran once and a restore into a scratch resource succeeded.
+- [ ] Scheduled tasks exist for collection, extraction, reports and risk alerts.
+- [ ] `/reports/` shows a published report and its PDF/Excel/CSV downloads work.
+- [ ] `/ai-analyst/` either answers with citations or states that no provider is
+      configured; it never invents an answer.

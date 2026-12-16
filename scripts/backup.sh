@@ -1,32 +1,28 @@
 #!/usr/bin/env bash
-# Back up the database and both media volumes.
+# Create a logical backup and optionally upload it to S3.
 #
-# Usage: scripts/backup.sh [output-dir]
-# Honours: COMPOSE_FILE, BACKUP_S3_URI (optional, e.g. s3://bucket/pngpo)
+# Usage: scripts/backup.sh [backup-root]
+# Env:   BACKUP_ROOT (default /backups), BACKUP_KEEP (default 14),
+#        S3_BACKUP_URI (optional, e.g. s3://bucket/pngpo), AWS_CLI (default aws)
 set -euo pipefail
 
+ROOT="${1:-${BACKUP_ROOT:-/backups}}"
+KEEP="${BACKUP_KEEP:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-OUT_DIR="${1:-backups}"
-COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
-POSTGRES_DB="${POSTGRES_DB:-pngpo}"
-POSTGRES_USER="${POSTGRES_USER:-pngpo}"
-mkdir -p "$OUT_DIR"
+DEST="${ROOT}/pngpo-${STAMP}"
 
-DB_FILE="$OUT_DIR/db-$STAMP.sql.gz"
-echo "==> dumping database to $DB_FILE"
-docker compose -f "$COMPOSE_FILE" exec -T db pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$DB_FILE"
+mkdir -p "${DEST}"
+echo "Creating backup in ${DEST}"
+python manage.py backup_database --dest "${DEST}"
+python manage.py verify_backup --path "${DEST}"
 
-echo "==> archiving media and private_media volumes"
-docker run --rm \
-  -v pngpo_media:/media:ro \
-  -v pngpo_private_media:/private:ro \
-  -v "$(cd "$OUT_DIR" && pwd)":/backup \
-  alpine:3.20 sh -c "tar czf /backup/media-$STAMP.tar.gz -C / media private"
-
-if [ -n "${BACKUP_S3_URI:-}" ]; then
-  echo "==> uploading to $BACKUP_S3_URI"
-  aws s3 cp "$DB_FILE" "$BACKUP_S3_URI/db-$STAMP.sql.gz"
-  aws s3 cp "$OUT_DIR/media-$STAMP.tar.gz" "$BACKUP_S3_URI/media-$STAMP.tar.gz"
+if [[ -n "${S3_BACKUP_URI:-}" ]]; then
+  echo "Uploading to ${S3_BACKUP_URI}/${STAMP}/"
+  "${AWS_CLI:-aws}" s3 cp --recursive "${DEST}" "${S3_BACKUP_URI}/${STAMP}/"
 fi
 
-echo "Backup complete: $DB_FILE and $OUT_DIR/media-$STAMP.tar.gz"
+if [[ "${KEEP}" =~ ^[0-9]+$ ]]; then
+  ls -1d "${ROOT}"/pngpo-* 2>/dev/null | sort | head -n -"${KEEP}" | xargs -r rm -rf
+fi
+
+echo "Backup complete: ${DEST}"

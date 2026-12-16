@@ -85,7 +85,7 @@ class RateLimitMiddleware:
 
     PREFIXES = (
         ("/api/", "api"),
-        ("/assistant/", "assistant"),
+        ("/ai-analyst/", "assistant"),
         ("/documents/", "download"),
         ("/reports/", "download"),
     )

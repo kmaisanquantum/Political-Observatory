@@ -164,3 +164,38 @@
   robots-note validation, approved-only search, site search, provider selection and error mapping, assistant
   fallback, citation validation, invented-citation stripping, provider failure, robots refusal, blocked
   responses). Whole suite: 169 tests green.
+
+## Phase 7 - reports, hardening and backup (2026-12-16)
+- New app `apps/reporting`: `Report` with nine kinds (Weekly Situation, Power and Influence, Government
+  Formation Forecast, Party Performance, Election Intelligence, Corruption and Accountability, Public
+  Expenditure, Risk Assessment, Custom), executive summary, findings with links, sources, confidence and a
+  confidence note, publication date, and an access level (public, premium, journalist). Drafts are visible
+  to their editors and analysts; publishing requires a verifier and stamps the publication date.
+- Builders (`apps/reporting/services/builders.py`) read verified records only. Empty data produces an
+  "Insufficient data" finding rather than zeros, expenditure sums exclude unverified amounts, risk rows
+  show "insufficient data" when coverage is short, and the corruption report restates that an allegation is
+  not a finding. A custom report requires an analyst-written title, summary and sources.
+- Exports (`apps/reporting/services/exports.py`): HTML via the detail view, PDF via reportlab, Excel via
+  openpyxl (Summary / Findings / Sources sheets) and CSV. Downloads are login-protected, access-level
+  checked, rate limited by middleware and written to the audit log.
+- Rate limiting: middleware prefixes corrected to cover `/ai-analyst/` (the assistant bucket) as well as
+  `/api/`, `/documents/` and `/reports/`; login and signup remain throttled in their views. The duplicate
+  in-view check on report downloads was removed so each request counts once.
+- Security review: CSRF enforcement is tested on login, signup, publish and document review; every
+  analyst-only route is tested against anonymous and public accounts; every public route is tested to
+  render for anonymous users; audit-log coverage is tested for provenance models, sources, documents,
+  report publication and downloads; `requirements.txt` is asserted to be fully pinned.
+- Backup and restore: `apps/core/services/backup.py` writes a portable logical backup (dumpdata, manifest
+  with per-model counts and a SHA-256, media archives), verifies checksums and fixture parsing, and restores
+  with an optional dry run. Commands `backup_database`, `verify_backup`, `restore_database`; scripts
+  `backup.sh` (retention, optional S3), `restore.sh` (verify, safety backup, restore), `pg_backup.sh`.
+  Runbook in `docs/BACKUP_RESTORE.md`; the round trip is tested end to end.
+- Methodology page extended with risk scoring, reports and the document/assistant limitations; Coolify
+  runbook gained the scheduled-task table, the new backup/restore commands and extra env vars.
+- Tests: 43 new tests (report builders, permissions and access levels, exports, publish flow, CSRF,
+  permission coverage, audit coverage, dependency pinning, rate limits, backup/restore round trip,
+  tamper detection, dry run). Whole suite: 212 tests green.
+- Verified in the container: every route returns 200 (analyst routes redirect anonymous users), `/healthz/`
+  reports the database ok, a report generated in the container publishes and exports to PDF/XLSX/CSV.
+- Mobile layout checked with headless Chromium at 390 px: the navigation collapses to a menu button, cards
+  stack, and tables scroll inside their containers without page-level horizontal overflow.

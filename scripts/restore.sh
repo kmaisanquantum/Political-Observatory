@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
-# Restore a backup created by scripts/backup.sh.
+# Restore a backup directory created by scripts/backup.sh.
 #
-# Usage: scripts/restore.sh backups/db-<stamp>.sql.gz [backups/media-<stamp>.tar.gz]
+# Usage: scripts/restore.sh /backups/pngpo-20260101T000000Z
+# The script verifies the backup, takes a safety backup, then restores.
 set -euo pipefail
 
-DB_FILE="${1:?path to db-<stamp>.sql.gz is required}"
-MEDIA_FILE="${2:-}"
-COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yml}"
-POSTGRES_DB="${POSTGRES_DB:-pngpo}"
-POSTGRES_USER="${POSTGRES_USER:-pngpo}"
-
-echo "==> restoring database from $DB_FILE"
-gunzip -c "$DB_FILE" | docker compose -f "$COMPOSE_FILE" exec -T db \
-  psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
-
-if [ -n "$MEDIA_FILE" ]; then
-  echo "==> restoring media volumes from $MEDIA_FILE"
-  docker run --rm \
-    -v pngpo_media:/media \
-    -v pngpo_private_media:/private \
-    -v "$(cd "$(dirname "$MEDIA_FILE")" && pwd)":/backup:ro \
-    alpine:3.20 sh -c "tar xzf /backup/$(basename "$MEDIA_FILE") -C /"
+SRC="${1:-}"
+if [[ -z "${SRC}" ]]; then
+  echo "Usage: $0 <backup-directory>" >&2
+  exit 2
 fi
 
-echo "Restore complete. Run 'docker compose -f $COMPOSE_FILE exec web python manage.py migrate' to confirm schema state."
+python manage.py verify_backup --path "${SRC}"
+
+SAFETY="${BACKUP_ROOT:-/backups}/pre-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "${SAFETY}"
+echo "Safety backup before restore: ${SAFETY}"
+python manage.py backup_database --dest "${SAFETY}"
+
+python manage.py restore_database --path "${SRC}"
+
+for archive in media private_media; do
+  if [[ -f "${SRC}/${archive}.tar.gz" ]]; then
+    echo "Restoring ${archive}"
+    tar -xzf "${SRC}/${archive}.tar.gz" -C "$(dirname "$(python -c 'import os;print(os.environ.get("DJANGO_MEDIA_ROOT","/app/media"))')")"
+  fi
+done
+
+echo "Restore complete. Run python manage.py check and smoke-test the site."
