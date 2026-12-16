@@ -505,3 +505,144 @@ class Forecast(models.Model):
     def __str__(self):
         value = f"{float(self.probability):.1%}" if self.probability is not None else "insufficient data"
         return f"{self.scenario} · {value}"
+
+
+class ElectorateBoundary(ProvenanceModel):
+    """Imported boundary geometry for one electorate, stored as GeoJSON.
+
+    Boundaries are never drawn by the platform: they are imported from a cited
+    source file and only appear on the public map once verified.
+    """
+
+    electorate = models.OneToOneField(Electorate, on_delete=models.CASCADE, related_name="boundary")
+    geojson = models.JSONField(help_text="A GeoJSON geometry object (Polygon or MultiPolygon).")
+    properties = models.JSONField(default=dict, blank=True)
+    source_note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        verbose_name_plural = "electorate boundaries"
+
+    def __str__(self):
+        return f"Boundary: {self.electorate}"
+
+    def clean(self):
+        super().clean()
+        geometry = self.geojson or {}
+        if not isinstance(geometry, dict) or geometry.get("type") not in ("Polygon", "MultiPolygon"):
+            raise ValidationError({"geojson": "Expected a GeoJSON Polygon or MultiPolygon geometry."})
+        if not geometry.get("coordinates"):
+            raise ValidationError({"geojson": "Geometry has no coordinates."})
+
+
+class PartyMovement(ProvenanceModel, EvidenceMixin):
+    """A dated party-system event: defection, merger, split, coalition or leadership change."""
+
+    class Kind(models.TextChoices):
+        DEFECTION = "defection", "Defection"
+        MERGER = "merger", "Merger"
+        SPLIT = "split", "Split"
+        COALITION_JOIN = "coalition_join", "Coalition join"
+        COALITION_LEAVE = "coalition_leave", "Coalition leave"
+        LEADERSHIP_CHANGE = "leadership_change", "Leadership change"
+        PARTY_FORMED = "party_formed", "Party formed"
+        PARTY_DISSOLVED = "party_dissolved", "Party dissolved"
+        OTHER = "other", "Other"
+
+    date = models.DateField()
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    politician = models.ForeignKey(Politician, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="party_movements")
+    from_party = models.ForeignKey(PoliticalParty, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="movements_from")
+    to_party = models.ForeignKey(PoliticalParty, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="movements_to")
+    coalition = models.ForeignKey(Coalition, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="movements")
+    previous_leader = models.ForeignKey(Politician, null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="leadership_ended")
+    new_leader = models.ForeignKey(Politician, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="leadership_began")
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(kind="defection") | (Q(politician__isnull=False) & Q(to_party__isnull=False)),
+                name="defection_needs_person_and_destination"),
+            models.CheckConstraint(
+                condition=~Q(kind="merger") | (Q(from_party__isnull=False) & Q(to_party__isnull=False)),
+                name="merger_needs_both_parties"),
+            models.CheckConstraint(
+                condition=~Q(kind__in=["coalition_join", "coalition_leave"]) | Q(coalition__isnull=False),
+                name="coalition_movement_needs_coalition"),
+            models.CheckConstraint(
+                condition=~Q(kind="leadership_change") | Q(new_leader__isnull=False),
+                name="leadership_change_needs_new_leader"),
+        ]
+
+    def __str__(self):
+        return f"{self.date}: {self.get_kind_display()}"
+
+    @property
+    def headline(self):
+        if self.kind == self.Kind.DEFECTION and self.politician:
+            destination = self.to_party.name if self.to_party else "an unrecorded destination"
+            origin = self.from_party.name if self.from_party else "an unrecorded party"
+            return f"{self.politician.full_name} moved from {origin} to {destination}"
+        if self.kind == self.Kind.MERGER:
+            return f"{self.from_party} merged into {self.to_party}"
+        if self.kind == self.Kind.SPLIT:
+            return f"Split from {self.from_party} to {self.to_party}"
+        if self.kind == self.Kind.LEADERSHIP_CHANGE:
+            party = self.to_party or self.from_party
+            return f"{party or 'Party'} leadership: {self.new_leader.full_name if self.new_leader else 'new leader'}"
+        if self.kind in (self.Kind.COALITION_JOIN, self.Kind.COALITION_LEAVE):
+            verb = "joined" if self.kind == self.Kind.COALITION_JOIN else "left"
+            party = self.from_party or self.to_party
+            return f"{party or 'Party'} {verb} {self.coalition}"
+        if self.kind == self.Kind.PARTY_FORMED:
+            return f"{self.to_party} formed"
+        if self.kind == self.Kind.PARTY_DISSOLVED:
+            return f"{self.from_party} dissolved"
+        return self.description[:120] or self.get_kind_display()
+
+
+class ElectionWorkspace(ProvenanceModel):
+    """An analyst workspace for an upcoming election, driven by configurable data.
+
+    The page shows data readiness (verified electorates, seats, results, scenarios)
+    and the configured dates. It never predicts a result.
+    """
+
+    slug = models.SlugField(max_length=60, unique=True)
+    name = models.CharField(max_length=200)
+    election = models.ForeignKey(Election, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="workspaces")
+    term = models.ForeignKey(ParliamentaryTerm, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="workspaces")
+    writ_issued = models.DateField(null=True, blank=True)
+    nominations_open = models.DateField(null=True, blank=True)
+    nominations_close = models.DateField(null=True, blank=True)
+    polling_start = models.DateField(null=True, blank=True)
+    polling_end = models.DateField(null=True, blank=True)
+    focus_electorates = models.ManyToManyField(Electorate, blank=True, related_name="workspaces")
+    brief = models.TextField(blank=True, help_text="Analyst brief for this workspace.")
+    settings = models.JSONField(default=dict, blank=True,
+                                help_text='Configurable values, e.g. {"seat_target_note": "..."}')
+    analyst_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-polling_start", "name"]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        super().clean()
+        pairs = [("writ_issued", "nominations_open"), ("nominations_open", "nominations_close"),
+                 ("nominations_close", "polling_start"), ("polling_start", "polling_end")]
+        for first, second in pairs:
+            a, b = getattr(self, first), getattr(self, second)
+            if a and b and b < a:
+                raise ValidationError({second: f"{second.replace('_', ' ').title()} cannot be before {first.replace('_', ' ')}."})

@@ -5,6 +5,7 @@ from django.db.models import Count, Q
 from django.shortcuts import redirect
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.urls import reverse
 from django.views import View
 from django.views.generic import DetailView, FormView, ListView, TemplateView, UpdateView
@@ -580,4 +581,125 @@ class ScenarioCompareView(TemplateView):
         ctx["rows"] = comparison_rows(scenarios)
         ctx["model"] = describe_model()
         ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
+        return ctx
+
+
+class PartyPerformanceView(TemplateView):
+    """Party win/loss analytics: electoral popularity next to parliamentary seats."""
+
+    template_name = "politics/party_performance.html"
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.analytics import party_performance
+
+        ctx = super().get_context_data(**kw)
+        elections = Election.objects.filter(**PUBLIC).order_by("-polling_start")
+        election = elections.filter(pk=self.request.GET.get("election")).first() if self.request.GET.get("election") \
+            else elections.first()
+        term = ParliamentaryTerm.objects.filter(is_current=True).first() or \
+            ParliamentaryTerm.objects.order_by("-start_date").first()
+        ctx["performance"] = party_performance(election, term)
+        ctx["elections"] = elections
+        ctx["selected_election"] = election
+        ctx["term"] = term
+        return ctx
+
+
+class ElectorateMapView(TemplateView):
+    template_name = "politics/electorate_map.html"
+
+    def get_context_data(self, **kw):
+        from apps.politics.models import ElectorateBoundary
+
+        ctx = super().get_context_data(**kw)
+        boundaries = ElectorateBoundary.objects.filter(**PUBLIC)
+        ctx["boundary_count"] = boundaries.count()
+        ctx["electorate_count"] = Electorate.objects.filter(**PUBLIC).count()
+        ctx["geojson_url"] = reverse("electorate_geojson")
+        return ctx
+
+
+class ElectorateGeoJSONView(View):
+    """FeatureCollection of verified electorate boundaries."""
+
+    def get(self, request, *args, **kwargs):
+        from apps.politics.models import ElectorateBoundary
+
+        features = []
+        for boundary in ElectorateBoundary.objects.filter(**PUBLIC).select_related("electorate", "electorate__province"):
+            electorate = boundary.electorate
+            features.append({
+                "type": "Feature",
+                "geometry": boundary.geojson,
+                "properties": {
+                    "name": electorate.name,
+                    "province": electorate.province.name if electorate.province else "",
+                    "url": reverse("electorate_detail", args=[electorate.pk]),
+                },
+            })
+        return JsonResponse({"type": "FeatureCollection", "features": features})
+
+
+class MovementTimelineView(ListView):
+    """Dated party-system events, newest first."""
+
+    template_name = "politics/movement_timeline.html"
+    context_object_name = "movements"
+    paginate_by = 50
+
+    def get_queryset(self):
+        from apps.politics.models import PartyMovement
+
+        qs = PartyMovement.objects.filter(**PUBLIC).select_related(
+            "politician", "from_party", "to_party", "coalition", "new_leader", "previous_leader")
+        kind = self.request.GET.get("kind", "").strip()
+        if kind:
+            qs = qs.filter(kind=kind)
+        return qs
+
+    def get_context_data(self, **kw):
+        from apps.politics.models import PartyMovement
+
+        ctx = super().get_context_data(**kw)
+        ctx["kinds"] = PartyMovement.Kind.choices
+        ctx["selected_kind"] = self.request.GET.get("kind", "")
+        grouped = {}
+        for movement in ctx["movements"]:
+            grouped.setdefault(movement.date.year, []).append(movement)
+        ctx["grouped"] = grouped
+        return ctx
+
+
+class WorkspaceListView(ListView):
+    template_name = "politics/workspace_list.html"
+    context_object_name = "workspaces"
+
+    def get_queryset(self):
+        from apps.politics.models import ElectionWorkspace
+
+        return ElectionWorkspace.objects.filter(**PUBLIC).select_related("election", "term")
+
+
+class WorkspaceDetailView(DetailView):
+    template_name = "politics/workspace_detail.html"
+    context_object_name = "workspace"
+    slug_field = "slug"
+    slug_url_kwarg = "slug"
+
+    def get_queryset(self):
+        from apps.politics.models import ElectionWorkspace
+
+        return ElectionWorkspace.objects.filter(**PUBLIC).select_related("election", "term").prefetch_related(
+            "focus_electorates")
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.workspace import workspace_readiness
+
+        ctx = super().get_context_data(**kw)
+        ctx["readiness"] = workspace_readiness(self.object)
+        ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
+        ctx["days_to_polling"] = None
+        if self.object.polling_start:
+            delta = (self.object.polling_start - timezone.localdate()).days
+            ctx["days_to_polling"] = delta
         return ctx

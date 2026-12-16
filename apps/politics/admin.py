@@ -39,6 +39,7 @@ class PoliticalPartyAdmin(ProvenanceAdmin):
     list_display = ("name", "abbreviation", "registration_status", "verification_status")
     list_filter = ProvenanceAdmin.list_filter + ("registration_status",)
     search_fields = ("name", "abbreviation")
+    autocomplete_fields = ()
 
     def get_fields(self, request, obj=None):
         fields = super().get_fields(request, obj)
@@ -104,6 +105,7 @@ class CoalitionAdmin(ProvenanceAdmin):
     list_display = ("name", "kind", "term", "formed_date", "dissolved_date", "verification_status")
     list_filter = ProvenanceAdmin.list_filter + ("kind",)
     search_fields = ("name",)
+    autocomplete_fields = ()
     inlines = [CoalitionMembershipInline]
 
     def get_fields(self, request, obj=None):
@@ -233,3 +235,39 @@ class ForecastAdmin(RoleAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(m.ElectorateBoundary)
+class ElectorateBoundaryAdmin(ProvenanceAdmin):
+    list_display = ("electorate", "source_note", "verification_status", "updated_at")
+    search_fields = ("electorate__name", "source_note")
+    autocomplete_fields = ("electorate",)
+
+
+@admin.register(m.PartyMovement)
+class PartyMovementAdmin(ProvenanceAdmin):
+    list_display = ("date", "kind", "politician", "from_party", "to_party", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("kind",)
+    date_hierarchy = "date"
+    autocomplete_fields = ("politician", "from_party", "to_party", "new_leader", "previous_leader")
+    fieldsets = (
+        (None, {"fields": ("date", "kind", "description")}),
+        ("Subject", {"fields": ("politician", "from_party", "to_party", "coalition", "previous_leader", "new_leader")}),
+        ("Evidence", {"fields": ("claim_basis", "evidence_type", "evidence_reference", "source_url",
+                                 "evidence_document", "confidence", "source", "source_reference")}),
+        ("Verification", {"fields": ("verification_status", "verified_by", "verified_at", "created_by")}),
+    )
+
+
+@admin.register(m.ElectionWorkspace)
+class ElectionWorkspaceAdmin(ProvenanceAdmin):
+    list_display = ("name", "slug", "polling_start", "term", "verification_status")
+    search_fields = ("name", "slug", "brief")
+    prepopulated_fields = {"slug": ("name",)}
+    filter_horizontal = ("focus_electorates",)
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if request.user.can_view_analyst_notes:
+            return fields
+        return [f for f in fields if f != "analyst_notes"]

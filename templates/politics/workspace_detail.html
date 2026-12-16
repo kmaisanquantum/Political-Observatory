@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ workspace.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'workspace_list' %}">Workspaces</a> / {{ workspace.name }}</nav>
+<h1 class="page-title mt-1">{{ workspace.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  {% status_badge workspace.verification_status %}
+  {% if workspace.term %}<span class="badge-draft">{{ workspace.term }}</span>{% endif %}
+  {% if days_to_polling is not None %}<span class="badge-draft">{{ days_to_polling }} day{{ days_to_polling|pluralize }} to polling</span>{% endif %}
+</div>
+{% if workspace.brief %}<p class="page-lede">{{ workspace.brief }}</p>{% endif %}
+
+<h2 class="section-title">Configured dates</h2>
+<div class="card">
+  <table class="table">
+    <tbody>
+      <tr><th class="w-1/3">Writ issued</th><td>{{ workspace.writ_issued|short_date|default:"not set" }}</td></tr>
+      <tr><th>Nominations</th><td>{{ workspace.nominations_open|short_date|default:"—" }} to {{ workspace.nominations_close|short_date|default:"—" }}</td></tr>
+      <tr><th>Polling</th><td>{{ workspace.polling_start|short_date|default:"—" }} to {{ workspace.polling_end|short_date|default:"—" }}</td></tr>
+      <tr><th>Linked election</th><td>{% if workspace.election %}<a class="underline" href="{% url 'election_detail' workspace.election.pk %}">{{ workspace.election }}</a>{% else %}not linked{% endif %}</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Data readiness</h2>
+<div class="grid gap-4 sm:grid-cols-3">
+  <div class="card card-body"><div class="text-2xl font-semibold tabular-nums">{{ readiness.completed }}/{{ readiness.total_checks }}</div><div class="muted">Checks passed</div></div>
+  <div class="card card-body"><div class="text-2xl font-semibold tabular-nums">{{ readiness.verified_electorates }}/{{ readiness.total_electorates }}</div><div class="muted">Verified electorates</div></div>
+  <div class="card card-body"><div class="text-2xl font-semibold tabular-nums">{% if readiness.coverage is not None %}{% widthratio readiness.coverage 1 100 %}%{% else %}—{% endif %}</div><div class="muted">Verified seat coverage</div></div>
+</div>
+<div class="mt-4 card divide-y divide-ink-100">
+  {% for check in readiness.checks %}
+    <div class="card-body flex items-start justify-between gap-3 text-sm">
+      <div>
+        <p class="font-medium">{{ check.label }}</p>
+        <p class="text-xs text-ink-500">{{ check.detail }}</p>
+      </div>
+      <span class="{% if check.done %}badge-verified{% else %}badge-draft{% endif %}">{% if check.done %}ready{% else %}gap{% endif %}</span>
+    </div>
+  {% endfor %}
+</div>
+<p class="mt-2 text-xs text-ink-500">Readiness describes the observatory's data, not the election outcome. Gaps are shown
+rather than filled with estimates.</p>
+
+{% if workspace.focus_electorates.exists %}
+  <h2 class="section-title">Focus electorates</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for e in workspace.focus_electorates.all %}
+      <a class="card-body block text-sm hover:bg-ink-50" href="{% url 'electorate_detail' e.pk %}">{{ e.name }} <span class="muted">{{ e.province }}</span></a>
+    {% endfor %}
+  </div>
+{% endif %}
+
+{% if workspace.settings %}
+  <h2 class="section-title">Workspace settings</h2>
+  <div class="card card-body text-sm"><code class="break-all">{{ workspace.settings }}</code></div>
+{% endif %}
+
+{% if is_analyst and workspace.analyst_notes %}
+  <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+  <p class="card card-body whitespace-pre-line border-amber-300 bg-amber-50 text-sm">{{ workspace.analyst_notes }}</p>
+{% endif %}
+{% record_annotations workspace %}
+{% endblock %}

@@ -81,3 +81,27 @@
   seat transfers, insufficient-data paths, snapshot creation, role gating). Whole suite: 63 tests green.
 - Verified in the container: seeded relationship appears in the graph API; a scenario on a term with 1 of 118
   seats verified correctly reports "insufficient data" and the reason instead of a probability.
+
+## Phase 4 - elections, electorates, movements and the workspace (2026-12-16)
+- `apps/politics/services/analytics.py`: per-party contests, declared wins, votes and vote share from verified
+  results, seat change against the previous verified election, and verified parliamentary seats in a
+  separate column. The two measures are never combined; missing comparisons show "—".
+- `ElectorateBoundary` stores imported GeoJSON geometry (Polygon/MultiPolygon, validated) per electorate.
+  `import_electorate_boundaries` reads a FeatureCollection, matches by `properties.name` or `electorate_id`,
+  reports unknown or ambiguous electorates and invalid geometry, supports `--dry-run`, and leaves every import
+  pending review. `/electorates/map/` renders verified boundaries with Leaflet 1.9.4 (vendored);
+  `/api/electorates/geojson/` serves the FeatureCollection.
+- `PartyMovement` covers defections, mergers, splits, coalition joins/leaves, leadership changes, party
+  formation and dissolution with dated evidence. Database constraints require a person and destination for a
+  defection, both parties for a merger, a coalition for coalition events and a new leader for a leadership
+  change. `/movements/` renders a year-grouped timeline with a kind filter.
+- `ElectionWorkspace` holds configured dates (writ, nominations, polling), a linked term/election, focus
+  electorates and free-form settings. `workspace_readiness` reports verified electorate coverage, verified
+  seat coverage, published scenarios, relationship coverage and pending imports as ready/gap checks. The page
+  shows a countdown, the dates and the gaps; it never predicts a result. A 2027 workspace is a record an
+  analyst creates — no dates or outcomes ship with the code.
+- Tests: 22 new tests (verified-only analytics, seat change, separation of seats and votes, boundary import
+  happy path/unknown electorate/invalid geometry/dry run/pending visibility, movement constraints and
+  filtering, workspace readiness, date ordering, unverified workspace hidden). Whole suite: 85 tests green.
+- Verified in the container: all Phase 4 routes return 200 and the GeoJSON endpoint returns an empty
+  FeatureCollection until boundaries are verified.

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Party movements · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Party movements</h1>
+<p class="page-lede">Dated defections, mergers, splits, coalition changes and leadership changes. Each event carries a
+source and a verification status; membership history is never rewritten.</p>
+
+<form method="get" class="mt-4 flex flex-wrap items-end gap-2">
+  <div>
+    <label class="label" for="kind">Event type</label>
+    <select id="kind" name="kind" class="input">
+      <option value="">All events</option>
+      {% for value, label in kinds %}<option value="{{ value }}" {% if value == selected_kind %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button class="btn-secondary" type="submit">Filter</button>
+</form>
+
+{% for year, events in grouped.items %}
+  <h2 class="section-title">{{ year }}</h2>
+  <ol class="card divide-y divide-ink-100">
+    {% for m in events %}
+      <li class="card-body">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="badge-draft">{{ m.get_kind_display }}</span>
+          <time datetime="{{ m.date|date:'Y-m-d' }}">{{ m.date|short_date }}</time>
+          {% status_badge m.claim_basis m.get_claim_basis_display %}
+        </div>
+        <p class="mt-1 text-sm font-medium">{{ m.headline }}</p>
+        {% if m.description %}<p class="mt-1 text-sm text-ink-600">{{ m.description }}</p>{% endif %}
+        <p class="mt-1 text-xs text-ink-500">
+          {{ m.get_evidence_type_display }}{% if m.evidence_reference %} · {{ m.evidence_reference }}{% endif %}
+          {% if m.source_url %} · <a class="underline" href="{{ m.source_url }}" rel="noopener noreferrer nofollow" target="_blank">source link</a>{% endif %}
+        </p>
+      </li>
+    {% endfor %}
+  </ol>
+{% empty %}
+  <div class="mt-4 card card-body text-sm text-ink-600">No verified movements recorded.</div>
+{% endfor %}
+{% include "_pagination.html" %}
+{% endblock %}

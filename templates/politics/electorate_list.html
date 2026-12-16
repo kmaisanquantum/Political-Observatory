@@ -2,7 +2,8 @@
 {% load pngpo %}
 {% block title %}Electorates · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<h1 class="page-title">Electorates</h1>
+<div class="flex flex-wrap items-center justify-between gap-2"><h1 class="page-title">Electorates</h1>
+<a class="btn-secondary btn-sm" href="{% url 'electorate_map' %}">Open map</a></div>
 <p class="page-lede">Open and provincial electorates with verified records. Boundary maps are available on each
 electorate where an imported boundary exists.</p>
 <form method="get" class="mt-4 flex flex-wrap max-w-2xl gap-2" role="search">

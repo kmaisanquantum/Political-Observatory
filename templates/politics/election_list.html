@@ -5,6 +5,12 @@
 <h1 class="page-title">Election intelligence</h1>
 <p class="page-lede">Elections with verified records. Results are imported from cited sources and remain pending until an
 analyst verifies them.</p>
+<div class="mt-3 flex flex-wrap gap-2">
+  <a class="btn-secondary btn-sm" href="{% url 'party_performance' %}">Party performance</a>
+  <a class="btn-secondary btn-sm" href="{% url 'electorate_map' %}">Electorate map</a>
+  <a class="btn-secondary btn-sm" href="{% url 'workspace_list' %}">Workspaces</a>
+  <a class="btn-secondary btn-sm" href="{% url 'movement_timeline' %}">Party movements</a>
+</div>
 <div class="mt-4 card">
   <table class="table">
     <thead><tr><th>Election</th><th>Type</th><th>Polling</th><th>Term</th><th class="text-right">Verified results</th></tr></thead>

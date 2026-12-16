@@ -27,5 +27,11 @@ urlpatterns = [
     path("government-formation/compare/", views.ScenarioCompareView.as_view(), name="scenario_compare"),
     path("government-formation/<int:pk>/", views.ScenarioDetailView.as_view(), name="scenario_detail"),
     path("government-formation/<int:pk>/edit/", views.ScenarioEditView.as_view(), name="scenario_edit"),
+    path("elections/analytics/", views.PartyPerformanceView.as_view(), name="party_performance"),
+    path("elections/workspaces/", views.WorkspaceListView.as_view(), name="workspace_list"),
+    path("elections/workspaces/<slug:slug>/", views.WorkspaceDetailView.as_view(), name="workspace_detail"),
+    path("electorates/map/", views.ElectorateMapView.as_view(), name="electorate_map"),
+    path("movements/", views.MovementTimelineView.as_view(), name="movement_timeline"),
     path("api/graph/", views.GraphDataView.as_view(), name="graph_data"),
+    path("api/electorates/geojson/", views.ElectorateGeoJSONView.as_view(), name="electorate_geojson"),
 ]

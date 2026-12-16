@@ -48,5 +48,12 @@
     </tbody>
   </table>
 </div>
+{% if electorate.boundary and electorate.boundary.verification_status == "verified" %}
+  <h2 class="section-title">Boundary</h2>
+  <div class="card card-body text-sm">
+    <p>An imported boundary is available for this electorate.</p>
+    <p class="mt-2"><a class="btn-secondary btn-sm" href="{% url 'electorate_map' %}">View on the map</a></p>
+  </div>
+{% endif %}
 {% record_annotations electorate %}
 {% endblock %}
