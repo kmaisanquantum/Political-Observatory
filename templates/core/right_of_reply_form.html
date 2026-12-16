@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Right of reply · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Right of reply</h1>
+<p class="page-lede">If a published record concerns you, you may submit a reply. Replies are published alongside the
+record once an analyst has confirmed your identity and reviewed the text.</p>
+<form method="post" class="card card-body mt-4 max-w-2xl space-y-4">
+  {% csrf_token %}
+  {{ form.content_type }}{{ form.object_id }}
+  {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm text-signal-800">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form.visible_fields %}
+    <div>
+      <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+      {{ field }}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <button class="btn-primary" type="submit">Submit reply</button>
+</form>
+{% endblock %}

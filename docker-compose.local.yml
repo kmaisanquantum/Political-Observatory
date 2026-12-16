@@ -1,0 +1,9 @@
+# Local verification only. Publishes the web container so a local reverse proxy
+# (or the agent workspace host) can reach it. Never use this file on Coolify.
+services:
+  web:
+    ports:
+      - "${LOCAL_WEB_PORT:-8000}:8000"
+  db:
+    ports:
+      - "${LOCAL_DB_PORT:-55432}:5432"

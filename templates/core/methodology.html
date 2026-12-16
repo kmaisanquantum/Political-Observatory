@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Methodology and limitations · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Methodology and limitations</h1>
+<p class="page-lede">This page states how records are sourced, classified and scored. It is deliberately conservative:
+where the evidence base is thin, the platform shows “insufficient data” rather than a number.</p>
+
+<h2 class="section-title">1. Provenance and verification</h2>
+<div class="card card-body prose-note">
+  <p>Every substantive record stores a source, a source reference (page, document, case or contract number) and a
+    verification status. Records begin as drafts. Only analysts, administrators and super administrators can verify a
+    record, and the verifier and timestamp are stored.</p>
+  <ul class="list-disc space-y-1 pl-5">
+    <li><strong>Draft</strong> – created, not reviewed.</li>
+    <li><strong>Pending review</strong> – submitted, awaiting a verifier.</li>
+    <li><strong>Verified</strong> – the record accurately reflects the cited evidence. Only these appear publicly.</li>
+    <li><strong>Rejected</strong> – evidence did not support the record.</li>
+    <li><strong>Archived</strong> – retained for audit but not current.</li>
+  </ul>
+  <p>Verification means the record is a faithful transcription of its source. It does not upgrade the underlying claim.
+    That is what the claim basis is for.</p>
+</div>
+
+<h2 class="section-title">2. Claim basis</h2>
+<div class="card card-body prose-note">
+  <p>Relationships, assessments and links are labelled with one of four claim bases:</p>
+  <ul class="list-disc space-y-1 pl-5">
+    <li><span class="badge-verified">Verified</span> documented by an official or primary record.</li>
+    <li><span class="badge-pending">Reported</span> stated by a named source or publication, not independently confirmed.</li>
+    <li><span class="badge-analytical">Analytical inference</span> the analyst's interpretation of patterns in the evidence.</li>
+    <li><span class="badge-unverified">Unverified claim</span> asserted but unsupported by evidence held by the observatory.</li>
+  </ul>
+  <p>An inference is never presented as a fact, and an allegation is never presented as a finding.</p>
+</div>
+
+<h2 class="section-title">3. Accountability classification</h2>
+<div class="card card-body prose-note">
+  <p>Accountability records use eight stages: Allegation, Reported concern, Investigation commenced, Official findings,
+    Court proceedings, Conviction, Acquittal, Dismissed or withdrawn. The stage is shown on every record. A person under
+    investigation has not been found to have done anything wrong; the platform never merges stages.</p>
+</div>
+
+<h2 class="section-title">4. Influence assessments</h2>
+<div class="card card-body prose-note">
+  <p>Influence scores are a structured analytical estimate, not an objective measurement. Each assessment records the
+    author, the sources, the dimensions and weights used, and the approver. Scores are normalised to 0–100 against the
+    configured maximum for each dimension.</p>
+  {% if influence_dimensions %}
+    <table class="table mt-3">
+      <thead><tr><th>Dimension</th><th class="text-right">Default weight</th></tr></thead>
+      <tbody>
+        {% for d in influence_dimensions %}
+          <tr><td>{{ d.label }}</td><td class="text-right tabular-nums">{{ d.weight }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No influence dimensions are configured yet.</p>
+  {% endif %}
+  <p class="mt-3"><strong>Limitations.</strong> Weights are judgement calls set by the observatory and can be changed;
+    changing them changes the ranking. The model cannot observe informal power that is not documented, and it inherits
+    the gaps and biases of its sources. Scores are comparable within one assessment version only.</p>
+</div>
+
+<h2 class="section-title">5. Government formation forecasts</h2>
+<div class="card card-body prose-note">
+  <p>The forecast model is deterministic and configurable. It counts seats from verified parliamentary membership
+    records, assigns each seat to a scenario bloc using documented party affiliation, applies analyst-set transfer
+    assumptions, and converts the resulting bloc size into a probability with a logistic function of the distance from
+    the majority threshold.</p>
+  <dl class="grid gap-2 sm:grid-cols-2">
+    <div><dt class="font-medium">Methodology version</dt><dd>{{ forecast_model.version }}</dd></div>
+    <div><dt class="font-medium">Majority threshold</dt><dd>{{ forecast_model.majority_threshold|pct:0 }} of seats</dd></div>
+    <div><dt class="font-medium">Logistic slope</dt><dd>{{ forecast_model.logistic_slope }}</dd></div>
+    <div><dt class="font-medium">Probability</dt><dd>p = 1 / (1 + exp(−slope × (bloc share − threshold)))</dd></div>
+  </dl>
+  <p class="mt-3"><strong>Limitations.</strong> The model has no polling input, does not model individual electorates
+    beyond their verified seat holder, and treats analyst assumptions as data. Probability is a statement about the
+    scenario's arithmetic under those assumptions, not a prediction of the election outcome. When verified seat data or
+    bloc assignment is missing, the platform shows “insufficient data” instead of a probability.</p>
+</div>
+
+<h2 class="section-title">6. Corrections and right of reply</h2>
+<div class="card card-body prose-note">
+  <p>Anyone may request a correction or submit a right of reply against a published record. Submissions are reviewed by
+    an analyst. Accepted corrections are published on the record with the resolution note; declined replies are retained
+    in the audit trail but not published.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+from django import template
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
+register = template.Library()
+
+BADGE_CLASSES = {
+    "verified": "badge-verified",
+    "pending": "badge-pending",
+    "draft": "badge-draft",
+    "rejected": "badge-rejected",
+    "archived": "badge-draft",
+    "analytical_inference": "badge-analytical",
+    "unverified_claim": "badge-unverified",
+    "reported": "badge-pending",
+}
+
+
+@register.filter
+def badge_class(value):
+    return BADGE_CLASSES.get(value, "badge-draft")
+
+
+@register.simple_tag
+def status_badge(status, label=None):
+    """Render a verification / claim-basis pill with consistent styling."""
+    if not status:
+        return ""
+    text = label or str(status).replace("_", " ").replace("-", " ").capitalize()
+    return format_html('<span class="{}">{}</span>', BADGE_CLASSES.get(status, "badge-draft"), text)
+
+
+@register.filter
+def pct(value, digits=1):
+    try:
+        return f"{float(value):.{int(digits)}f}%"
+    except (TypeError, ValueError):
+        return "—"
+
+
+@register.filter
+def get_item(mapping, key):
+    if hasattr(mapping, "get"):
+        return mapping.get(key)
+    return None
+
+
+@register.filter
+def dict_value(mapping, key):
+    value = get_item(mapping, key)
+    return value if value is not None else ""
+
+
+@register.simple_tag
+def confidence_bar(value, maximum=100):
+    try:
+        width = max(0, min(100, round(float(value) / float(maximum) * 100)))
+    except (TypeError, ValueError, ZeroDivisionError):
+        return mark_safe('<span class="muted">insufficient data</span>')
+    return format_html(
+        '<span class="inline-flex h-2 w-24 overflow-hidden rounded bg-ink-200 align-middle">'
+        '<span class="h-2 bg-ink-700" style="width:{}%"></span></span>', width
+    )
+
+
+@register.filter
+def yesno_unknown(value):
+    if value is None:
+        return "Unknown"
+    return "Yes" if value else "No"
+
+
+@register.filter
+def short_date(value):
+    if not value:
+        return "—"
+    try:
+        return value.strftime("%d %b %Y")
+    except AttributeError:
+        return str(value)

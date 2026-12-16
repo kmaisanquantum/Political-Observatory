@@ -1,0 +1,67 @@
+/** Tailwind build config. Output is committed at static/css/app.css. */
+module.exports = {
+  content: [
+    "./templates/**/*.html",
+    "./apps/**/templates/**/*.html",
+    "./static/js/**/*.js",
+  ],
+  safelist: [
+    "badge-verified",
+    "badge-pending",
+    "badge-draft",
+    "badge-rejected",
+    "badge-analytical",
+    "badge-unverified",
+    "nav-link-active",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        ink: {
+          50: "#f6f7f9",
+          100: "#eceef2",
+          200: "#d5dae2",
+          300: "#b0bac8",
+          400: "#8593a7",
+          500: "#66758c",
+          600: "#515e73",
+          700: "#424c5d",
+          800: "#39414f",
+          900: "#232a35",
+          950: "#141920",
+        },
+        gold: {
+          50: "#fdf9ed",
+          100: "#f8eecb",
+          200: "#f0da92",
+          300: "#e8c25a",
+          400: "#e2ab33",
+          500: "#d18c1c",
+          600: "#b76a15",
+          700: "#924b15",
+          800: "#793c18",
+          900: "#673217",
+        },
+        signal: {
+          50: "#fdf3f3",
+          100: "#fce4e4",
+          200: "#facdcd",
+          300: "#f5a9a9",
+          400: "#ee7676",
+          500: "#e14b4b",
+          600: "#cd2e2e",
+          700: "#ac2323",
+          800: "#8f2121",
+          900: "#772121",
+        },
+      },
+      fontFamily: {
+        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        serif: ["Georgia", "Cambria", "Times New Roman", "serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+      },
+      maxWidth: { prose: "72ch" },
+    },
+  },
+  plugins: [],
+};
