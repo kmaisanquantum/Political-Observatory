@@ -188,6 +188,11 @@ URL and secure-cookie flags follow `X-Forwarded-Proto`.
 | `PermissionError` during `collectstatic` or uploads | A volume mounted over `/app/staticfiles` or `/app/media` is owned by root. | Remove the static volume (WhiteNoise serves from the image), and mount only `media`/`private_media`. |
 | Deployment "succeeds" but the domain shows Traefik 404 | The domain is attached to the wrong service or the wrong port. | Attach the domain to the `web` service on port `8000`. |
 | Health check passes but pages 500 | Migrations did not run. | Check the entrypoint log for `applying migrations`; run `python manage.py migrate` as a one-off command. |
+| `502 Bad Gateway` from Traefik | The route exists but no container answers on the forwarded port: the deploy failed, the container is crash-looping, or the domain points at the wrong port or service. | Read the Deployment Log from the top. Then in the container's Terminal run `wget -qO- http://127.0.0.1:8000/healthz/`. If that returns JSON, the fault is the domain row: service `web`, port `8000`, path empty. |
+| `Bad Request (400)` once the 502 is gone | The request reached Django, so the proxy is fine; `ALLOWED_HOSTS` still lacks the hostname. | Confirm inside the container with `python -c "import os,django;os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings');django.setup();from django.conf import settings;print(settings.ALLOWED_HOSTS)"`, then fix the value (see the next two rows). |
+| Setting an env var changes nothing | **Restart** reuses the container that already exists; environment variables are read at deploy time. | Click **Deploy**, not Restart, and wait for the build to finish. |
+| `ALLOWED_HOSTS` shows `'"example.org"'` or `'https://example.org'` | The value was pasted with quotes or a scheme, or the row is marked *Literal*. | Enter the bare hostname: `example.org`. Untick *Literal*. |
+| Env var is set but the domain still fails | The variable was added to the Preview environment while Production serves the domain. | Set it in the Production environment of the same resource. |
 
 Always read the deployment log from the top: the first error is the real one, and
 later messages are usually consequences.
