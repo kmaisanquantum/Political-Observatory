@@ -133,3 +133,34 @@
   rendering with and without links, verified-only sums, performance evidence rules, media caps, risk scoring,
   thresholds, inversion, coverage, alert deduplication, internal alert access). Whole suite: 125 tests green.
 - Verified in the container: every Phase 5 route returns 200; `/risk/alerts/` redirects anonymous users.
+
+## Phase 6 - ingestion, search and the AI assistant (2026-12-16)
+- Extraction (`apps/core/services/extraction.py`): PDF via pypdf, DOCX via python-docx (paragraphs and tables),
+  XLSX via openpyxl, CSV, HTML (scripts and styles stripped), JSON, plain text and Markdown. Images and scanned
+  PDFs use Tesseract only when `OCR_ENABLED=1`; otherwise the document records a clear "OCR is disabled"
+  failure instead of silently storing an empty document. Every failure is written to `Document.extraction_error`.
+- Storage (`apps/core/services/documents.py`): extension and size validation from settings, SHA-256 duplicate
+  detection that flags (not blocks) a re-upload, chunking with overlap for retrieval, and approval that flips
+  a document to approved + verified in one step. Analyst approval is the only path to publication.
+- Review UI: `/sources/` registry (add requires the robots/copyright note for any URL), `/documents/upload/`,
+  `/documents/` queue, `/documents/<id>/` metadata and extracted text, and `/documents/<id>/download/` — a
+  login-protected download limited to analysts unless the document is explicitly public evidence.
+- Search (`apps/core/services/search.py`): PostgreSQL full-text (`SearchVector`/`SearchRank`, websearch query)
+  with a portable `icontains` fallback, plus natural-language term extraction for chunk retrieval. Public
+  search only ever sees approved, verified documents. The site search page now includes evidence documents.
+- LLM layer (`apps/intelligence/services/llm.py`): OpenAI-compatible, Anthropic and Ollama providers chosen by
+  env vars, with timeouts, error mapping to `LLMUnavailable`, and no bundled keys. No provider means no call.
+- Assistant (`apps/intelligence/services/assistant.py`): retrieves chunks, builds numbered document context
+  with dates, and enforces its rules in code, not only in the prompt: citation markers are validated against
+  the supplied documents and invented markers are stripped and reported; an empty retrieval states that the
+  documents do not establish the answer; a provider failure or absent provider falls back to document search
+  and says so. The prompt requires Facts/Interpretation separation and forbids guilt statements.
+- Commands: `collect_sources` (robots.txt checked and fail-closed, refuses sources with no recorded
+  robots/copyright note, stops on 401/403/429 without retrying with credentials, caps page size, stores every
+  fetch as pending review) and `process_documents`. Both are suitable for Coolify Scheduled Tasks.
+- `Source.robots_policy` widened to a text field (migration `core.0003`) so a real policy note fits.
+- Tests: 44 new tests (extraction per format, OCR-disabled behaviour, chunking, duplicate detection, size and
+  type rejection, approval flow, role gating on upload/queue/review/download, public-evidence downloads,
+  robots-note validation, approved-only search, site search, provider selection and error mapping, assistant
+  fallback, citation validation, invented-citation stripping, provider failure, robots refusal, blocked
+  responses). Whole suite: 169 tests green.

@@ -4,19 +4,25 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
-from django.core.exceptions import SuspiciousFileOperation
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, SuspiciousFileOperation
 from django.db import connection
 from django.http import FileResponse, Http404, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils._os import safe_join
+from django.views import View
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_GET
-from django.views.generic import TemplateView
+from django.views.generic import CreateView, DetailView, ListView, TemplateView
 from django.views.generic.edit import FormView
 
-from .forms import CorrectionForm, RightOfReplyForm
+from apps.accounts.models import EDITOR_ROLES, VERIFIER_ROLES
+from apps.accounts.permissions import RoleRequiredMixin
+
+from .forms import CorrectionForm, DocumentUploadForm, RightOfReplyForm, SourceForm
+from .models import Document, Source
 from .navigation import NAV
 
 logger = logging.getLogger("pngpo")
@@ -211,4 +217,169 @@ class SearchView(TemplateView):
                 items = list(qs[:10])
                 if items:
                     ctx["results"].append({"label": label, "items": [(obj, url_for(obj)) for obj in items]})
+
+            from apps.core.services.search import search_documents, snippet
+
+            documents = search_documents(query, limit=10)
+            ctx["document_results"] = [{"document": document, "snippet": snippet(document.extracted_text, query)}
+                                       for document in documents]
+        return ctx
+
+
+class SourceListView(ListView):
+    """Source registry. Public users see the registry; only analysts can edit it."""
+
+    template_name = "core/source_list.html"
+    context_object_name = "sources"
+    paginate_by = 50
+
+    def get_queryset(self):
+        return Source.objects.all()
+
+    def get_context_data(self, **kw):
+        ctx = super().get_context_data(**kw)
+        ctx["can_edit"] = getattr(self.request.user, "can_edit_records", False)
+        ctx["document_counts"] = {
+            source.pk: source.document_set.count() for source in ctx["sources"]
+        } if hasattr(Source, "document_set") else {}
+        return ctx
+
+
+class SourceCreateView(LoginRequiredMixin, RoleRequiredMixin, CreateView):
+    form_class = SourceForm
+    template_name = "core/source_form.html"
+    allowed_roles = EDITOR_ROLES
+
+    def form_valid(self, form):
+        messages.success(self.request, "Source added to the registry.")
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return reverse("source_list")
+
+
+class DocumentUploadView(LoginRequiredMixin, RoleRequiredMixin, FormView):
+    form_class = DocumentUploadForm
+    template_name = "core/document_upload.html"
+    allowed_roles = EDITOR_ROLES
+
+    def form_valid(self, form):
+        from apps.core.services.documents import UploadRejected, store_document
+
+        try:
+            document, duplicate = store_document(
+                uploaded_file=form.cleaned_data["file"],
+                title=form.cleaned_data["title"],
+                source=form.cleaned_data["source"],
+                user=self.request.user,
+                published_date=form.cleaned_data["published_date"],
+                source_reference=form.cleaned_data["source_reference"],
+                is_public_evidence=form.cleaned_data["is_public_evidence"],
+            )
+        except UploadRejected as exc:
+            form.add_error("file", str(exc))
+            return self.form_invalid(form)
+        if duplicate:
+            messages.warning(
+                self.request,
+                f"Identical file already stored as “{duplicate.title}”. This upload is flagged as a duplicate "
+                "and still needs review.")
+        else:
+            messages.success(self.request, "Document stored, text extracted and queued for review.")
+        return redirect("document_detail", pk=document.pk)
+
+
+class DocumentReviewQueueView(LoginRequiredMixin, RoleRequiredMixin, ListView):
+    template_name = "core/document_queue.html"
+    context_object_name = "documents"
+    allowed_roles = EDITOR_ROLES
+    paginate_by = 25
+
+    def get_queryset(self):
+        return Document.objects.filter(
+            review_status=Document.ReviewStatus.PENDING).select_related("source", "duplicate_of")
+
+    def get_context_data(self, **kw):
+        ctx = super().get_context_data(**kw)
+        ctx["approved_count"] = Document.objects.filter(review_status=Document.ReviewStatus.APPROVED).count()
+        ctx["rejected_count"] = Document.objects.filter(review_status=Document.ReviewStatus.REJECTED).count()
+        return ctx
+
+
+class DocumentReviewActionView(LoginRequiredMixin, RoleRequiredMixin, View):
+    allowed_roles = VERIFIER_ROLES
+
+    def post(self, request, pk):
+        from apps.core.services.documents import approve_document, reject_document
+
+        document = get_object_or_404(Document, pk=pk)
+        decision = request.POST.get("decision")
+        note = request.POST.get("note", "").strip()
+        if decision == "approve":
+            approve_document(document, request.user, note)
+            messages.success(request, "Document approved and published as verified evidence.")
+        elif decision == "reject":
+            reject_document(document, request.user, note)
+            messages.warning(request, "Document rejected.")
+        else:
+            messages.error(request, "Unknown decision.")
+        return redirect("document_review_queue")
+
+
+class DocumentDetailView(LoginRequiredMixin, DetailView):
+    """Metadata and extracted text. Evidence documents are never public pages."""
+
+    template_name = "core/document_detail.html"
+    context_object_name = "document"
+
+    def get_queryset(self):
+        return Document.objects.select_related("source", "duplicate_of", "reviewed_by")
+
+    def get_context_data(self, **kw):
+        ctx = super().get_context_data(**kw)
+        user = self.request.user
+        ctx["can_review"] = user.can_verify
+        ctx["can_download"] = user.can_view_analyst_notes or self.object.is_public_evidence
+        ctx["chunks"] = self.object.chunks.all()[:5] if user.can_view_analyst_notes else []
+        return ctx
+
+
+class DocumentDownloadView(LoginRequiredMixin, View):
+    """Protected download: analysts, or any signed-in user for public evidence."""
+
+    def get(self, request, pk):
+        document = get_object_or_404(Document, pk=pk)
+        if not (request.user.can_view_analyst_notes or document.is_public_evidence):
+            raise PermissionDenied("This document is restricted to analysts.")
+        if not document.file:
+            raise Http404("No file stored.")
+        filename = document.original_filename or Path(document.file.name).name
+        try:
+            handle = document.file.open("rb")
+        except (FileNotFoundError, OSError):
+            raise Http404("File is missing from storage.")
+        response = FileResponse(handle, as_attachment=True, filename=filename)
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class DocumentSearchView(TemplateView):
+    """Search approved, verified evidence documents."""
+
+    template_name = "core/document_search.html"
+
+    def get_context_data(self, **kw):
+        from apps.core.services.search import search_documents, snippet
+
+        ctx = super().get_context_data(**kw)
+        query = self.request.GET.get("q", "").strip()
+        ctx["query"] = query
+        ctx["results"] = []
+        if len(query) >= settings.SEARCH_MIN_QUERY_LENGTH:
+            documents = search_documents(query)
+            ctx["results"] = [{"document": document, "snippet": snippet(document.extracted_text, query)}
+                              for document in documents]
+        ctx["total_approved"] = Document.objects.filter(
+            review_status=Document.ReviewStatus.APPROVED,
+            verification_status=settings.PUBLIC_VERIFICATION_STATUS).count()
         return ctx

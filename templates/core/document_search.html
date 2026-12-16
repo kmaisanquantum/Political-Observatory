@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Document search · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Evidence document search</h1>
+<p class="page-lede">{{ total_approved }} approved documents are searchable. Search runs over extracted text using
+PostgreSQL full-text search when available, with a portable fallback. Documents awaiting review are excluded.</p>
+<form method="get" class="mt-4 flex flex-wrap items-end gap-2">
+  <div class="min-w-64 flex-1">
+    <label class="label" for="q">Search terms</label>
+    <input id="q" name="q" class="input" type="search" value="{{ query }}" placeholder="e.g. procurement audit">
+  </div>
+  <button class="btn-primary" type="submit">Search</button>
+</form>
+{% if query %}
+  <h2 class="section-title">Results for “{{ query }}”</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for row in results %}
+      <div class="card-body">
+        <p class="text-sm font-medium">{{ row.document.title }}</p>
+        <p class="mt-1 text-xs text-ink-600">{{ row.snippet }}</p>
+        <p class="mt-1 text-xs text-ink-500">{{ row.document.published_date|short_date|default:"date not recorded" }}
+          {% if row.document.source %}· {{ row.document.source.name }}{% endif %}</p>
+      </div>
+    {% empty %}
+      <div class="card-body text-sm text-ink-500">No approved document matches. This may mean the information is not in
+        the observatory's holdings.</div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

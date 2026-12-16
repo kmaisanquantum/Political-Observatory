@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Add source · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Add a source</h1>
+<p class="page-lede">If you give a URL, record the robots.txt and copyright position. Automated collection refuses to run
+without it, and never bypasses authentication or technical protections.</p>
+<form method="post" class="card card-body mt-4 max-w-2xl space-y-4">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+    <div>
+      <label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <div class="flex gap-2">
+    <button class="btn-primary" type="submit">Save source</button>
+    <a class="btn-secondary" href="{% url 'source_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

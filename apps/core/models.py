@@ -66,8 +66,8 @@ class Source(models.Model):
     url = models.URLField(blank=True)
     category = models.CharField(max_length=20, choices=SourceCategory.choices)
     collection_frequency = models.CharField(max_length=50, blank=True, help_text="e.g. daily, weekly, manual")
-    robots_policy = models.CharField(
-        max_length=40, blank=True,
+    robots_policy = models.TextField(
+        blank=True,
         help_text="Robots/copyright note recorded by the analyst before automated collection.",
     )
     is_active = models.BooleanField(default=True)

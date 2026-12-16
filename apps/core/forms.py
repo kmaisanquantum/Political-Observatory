@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 
-from .models import Correction, RightOfReply
+from .models import Correction, RightOfReply, Source
 
 # Models that members of the public may attach a correction or reply to.
 PUBLIC_RECORD_LABELS = {
@@ -90,3 +90,35 @@ class RightOfReplyForm(RecordTargetMixin, forms.ModelForm):
         if commit:
             obj.save()
         return obj
+
+
+class SourceForm(forms.ModelForm):
+    class Meta:
+        model = Source
+        fields = ("name", "url", "category", "collection_frequency", "robots_policy", "is_active")
+        widgets = {
+            "name": forms.TextInput(attrs={"class": "input"}),
+            "url": forms.URLInput(attrs={"class": "input"}),
+            "category": forms.Select(attrs={"class": "input"}),
+            "collection_frequency": forms.TextInput(attrs={"class": "input", "placeholder": "daily, weekly, manual"}),
+            "robots_policy": forms.Textarea(attrs={"class": "input", "rows": 3}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("url") and not (cleaned.get("robots_policy") or "").strip():
+            raise forms.ValidationError({
+                "robots_policy": "Record the robots.txt / copyright position before automated collection."})
+        return cleaned
+
+
+class DocumentUploadForm(forms.Form):
+    title = forms.CharField(max_length=300, widget=forms.TextInput(attrs={"class": "input"}))
+    source = forms.ModelChoiceField(queryset=Source.objects.all(), required=False,
+                                    widget=forms.Select(attrs={"class": "input"}))
+    published_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"class": "input", "type": "date"}))
+    source_reference = forms.CharField(max_length=500, required=False,
+                                       widget=forms.TextInput(attrs={"class": "input"}))
+    is_public_evidence = forms.BooleanField(
+        required=False, help_text="Allow any signed-in user to download this document. Analysts can always download.")
+    file = forms.FileField(widget=forms.ClearableFileInput(attrs={"class": "input"}))
