@@ -24,7 +24,7 @@ python manage.py createsuperuser
 python manage.py test
 python manage.py runserver
 ```
-**Note:** migration files were not generated in the environment this code was written in (Django could not be installed there, and the tests have not been run). Run the `makemigrations` line above once, run the tests, and commit the generated `migrations/` folders.
+**Note:** migrations are committed; run `python manage.py migrate` directly.
 
 ## Docker / Ubuntu deployment
 ```bash

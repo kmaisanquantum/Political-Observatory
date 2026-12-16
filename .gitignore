@@ -6,3 +6,7 @@ media/
 staticfiles/
 .venv/
 backups/
+private_media/
+*.log
+.pytest_cache/
+node_modules/
