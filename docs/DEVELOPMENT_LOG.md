@@ -56,3 +56,28 @@
   publication, analyst-note isolation). Whole suite: 33 tests green.
 - Verified in the running container: seeding one verified MP gives a 1-seat landscape; an imported result
   stays invisible on the public election page while pending.
+
+## Phase 3 - power, influence and government formation (2026-12-16)
+- `PoliticalRelationship` graph: `/power-brokers/` (Cytoscape 3.30.2, vendored) with filters by claim basis
+  and relationship type; `/api/graph/` returns nodes/edges JSON; person-centred explorer
+  `/power-brokers/person/<id>/` builds an ego network at 1-3 steps. Public graph uses verified edges only;
+  analysts may opt into unreviewed records with `?include_pending=1`.
+- `InfluenceDimension` (configurable key/label/weight/active/order), `InfluenceAssessment` (draft ->
+  submitted -> approved/rejected, author + approver, methodology version, limitations) and `InfluenceScore`
+  (0-100 per dimension with rationale, evidence reference, source link). Weighted mean plus coverage is
+  shown; a database constraint forbids `approved` without an approver and the service forbids self-approval.
+  `/methodology/` publishes the dimensions, weights, workflow and limitations.
+- `GovernmentFormationScenario` (A incumbent, B opposition, C realignment, D kingmaker) with editable JSON
+  assumptions and `Forecast` snapshots. Seat totals come from verified memberships; blocs default to the
+  recorded governing/opposition coalition and can be overridden per scenario. Probability is
+  `sigmoid(slope × (bloc share − threshold))` for A/B/C and `P(bloc below threshold) × P(largest rival below
+  threshold)` for D. Minimum verified coverage, effective-seats factor and seat transfers are configurable.
+- "Insufficient data" is returned with a reason when there are no verified seats, when coverage is below the
+  configured minimum, or when no bloc can be resolved. Analysts edit assumptions at
+  `/government-formation/<id>/edit/`; each save stores a new snapshot. `/government-formation/compare/`
+  shows all scenarios side by side.
+- Tests: 30 new tests (weighted scoring, coverage, approval workflow and self-approval block, public
+  visibility, graph filters and ego-network depth, probability monotonicity under changed assumptions,
+  seat transfers, insufficient-data paths, snapshot creation, role gating). Whole suite: 63 tests green.
+- Verified in the container: seeded relationship appears in the graph API; a scenario on a term with 1 of 118
+  seats verified correctly reports "insufficient data" and the reason instead of a probability.

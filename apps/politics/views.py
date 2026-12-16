@@ -3,15 +3,21 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Q
 from django.shortcuts import redirect
-from django.views.generic import DetailView, FormView, ListView, TemplateView
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.views import View
+from django.views.generic import DetailView, FormView, ListView, TemplateView, UpdateView
 
-from apps.accounts.models import EDITOR_ROLES
+from apps.accounts.models import ANALYST_ROLES, EDITOR_ROLES, VERIFIER_ROLES
 from apps.accounts.permissions import RoleRequiredMixin
 
-from .forms import ElectionImportForm
+from .forms import ElectionImportForm, ScenarioForm
 from .models import (
     Coalition,
     ElectionImportBatch,
+    GovernmentFormationScenario,
+    InfluenceAssessment,
     Election,
     ElectionResult,
     Electorate,
@@ -317,4 +323,261 @@ class ElectionImportBatchDetailView(LoginRequiredMixin, RoleRequiredMixin, Detai
     def get_context_data(self, **kw):
         ctx = super().get_context_data(**kw)
         ctx["errors"] = self.object.errors.all()
+        return ctx
+
+
+class GraphView(TemplateView):
+    """Relationship graph, filterable by claim basis and relationship type."""
+
+    template_name = "politics/graph.html"
+
+    def get_context_data(self, **kw):
+        from apps.core.models import ClaimBasis
+
+        ctx = super().get_context_data(**kw)
+        ctx["claim_basis_choices"] = ClaimBasis.choices
+        ctx["relationship_types"] = PoliticalRelationship.Type.choices
+        ctx["selected_evidence"] = self.request.GET.get("evidence", "")
+        ctx["selected_type"] = self.request.GET.get("type", "")
+        ctx["graph_url"] = reverse("graph_data")
+        ctx["person_count"] = Politician.objects.filter(**PUBLIC).count()
+        ctx["edge_count"] = PoliticalRelationship.objects.filter(**PUBLIC).count()
+        return ctx
+
+
+def _graph_payload(request, person=None, depth=2):
+    """Build Cytoscape elements from verified relationships (analysts may include drafts)."""
+    include_pending = (
+        request.user.is_authenticated and request.user.can_view_analyst_notes
+        and request.GET.get("include_pending") == "1"
+    )
+    relationships = PoliticalRelationship.objects.select_related(
+        "from_politician", "to_politician", "source")
+    if not include_pending:
+        relationships = relationships.filter(**PUBLIC)
+    evidence = request.GET.get("evidence", "").strip()
+    rel_type = request.GET.get("type", "").strip()
+    if evidence:
+        relationships = relationships.filter(claim_basis=evidence)
+    if rel_type:
+        relationships = relationships.filter(relationship_type=rel_type)
+
+    if person is not None:
+        allowed = {person.pk}
+        frontier = {person.pk}
+        for _ in range(max(1, depth)):
+            neighbours = set()
+            for rel in relationships:
+                if rel.from_politician_id in frontier or rel.to_politician_id in frontier:
+                    neighbours.update({rel.from_politician_id, rel.to_politician_id})
+            frontier = neighbours - allowed
+            allowed |= neighbours
+        relationships = relationships.filter(from_politician_id__in=allowed, to_politician_id__in=allowed)
+
+    people = {}
+    edges = []
+    for rel in relationships:
+        people[rel.from_politician_id] = rel.from_politician
+        people[rel.to_politician_id] = rel.to_politician
+        edges.append({"data": {
+            "id": f"rel-{rel.pk}",
+            "source": f"person-{rel.from_politician_id}",
+            "target": f"person-{rel.to_politician_id}",
+            "label": rel.get_relationship_type_display(),
+            "claim_basis": rel.claim_basis,
+            "claim_basis_label": rel.get_claim_basis_display(),
+            "evidence_type": rel.get_evidence_type_display(),
+            "evidence_reference": rel.evidence_reference,
+            "strength": rel.strength,
+            "directional": rel.is_directional,
+            "url": reverse("politician_detail", args=[rel.from_politician_id]),
+        }})
+    if person is not None:
+        people.setdefault(person.pk, person)
+    nodes = [{"data": {"id": f"person-{p.pk}", "label": p.full_name, "url": reverse("politician_detail", args=[p.pk])}}
+             for p in people.values()]
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "meta": {"node_count": len(nodes), "edge_count": len(edges), "include_pending": include_pending,
+                 "evidence": evidence, "type": rel_type},
+    }
+
+
+class GraphDataView(View):
+    def get(self, request, *args, **kwargs):
+        person = None
+        person_id = request.GET.get("person")
+        if person_id:
+            person = get_object_or_404(Politician.objects.filter(**PUBLIC), pk=person_id)
+        depth = min(3, max(1, int(request.GET.get("depth", 2) or 2)))
+        return JsonResponse(_graph_payload(request, person=person, depth=depth))
+
+
+class PersonGraphView(DetailView):
+    template_name = "politics/person_graph.html"
+    context_object_name = "politician"
+
+    def get_queryset(self):
+        return Politician.objects.filter(**PUBLIC)
+
+    def get_context_data(self, **kw):
+        from apps.core.models import ClaimBasis
+
+        ctx = super().get_context_data(**kw)
+        depth = min(3, max(1, int(self.request.GET.get("depth", 2) or 2)))
+        ctx["depth"] = depth
+        ctx["payload"] = _graph_payload(self.request, person=self.object, depth=depth)
+        ctx["claim_basis_choices"] = ClaimBasis.choices
+        return ctx
+
+
+class InfluenceListView(ListView):
+    template_name = "politics/influence_list.html"
+    context_object_name = "assessments"
+
+    def get_queryset(self):
+        qs = InfluenceAssessment.objects.select_related("politician", "term", "approver", "author")
+        if not (self.request.user.is_authenticated and self.request.user.can_view_analyst_notes):
+            qs = qs.filter(status=InfluenceAssessment.Status.APPROVED, **PUBLIC)
+        return qs
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.influence import score_breakdown
+
+        ctx = super().get_context_data(**kw)
+        rows = []
+        for assessment in ctx["assessments"]:
+            rows.append({"assessment": assessment, **score_breakdown(assessment)})
+        rows.sort(key=lambda row: (row["weighted_score"] is None, -(row["weighted_score"] or 0)))
+        ctx["rows"] = rows
+        ctx["can_edit"] = self.request.user.is_authenticated and self.request.user.can_edit_records
+        return ctx
+
+
+class InfluenceDetailView(DetailView):
+    template_name = "politics/influence_detail.html"
+    context_object_name = "assessment"
+
+    def get_queryset(self):
+        qs = InfluenceAssessment.objects.select_related("politician", "term", "approver", "author")
+        if not (self.request.user.is_authenticated and self.request.user.can_view_analyst_notes):
+            qs = qs.filter(status=InfluenceAssessment.Status.APPROVED, **PUBLIC)
+        return qs
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.influence import can_approve, score_breakdown
+
+        ctx = super().get_context_data(**kw)
+        ctx["breakdown"] = score_breakdown(self.object)
+        ctx["can_approve"] = can_approve(self.request.user, self.object)
+        ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
+        return ctx
+
+
+class InfluenceReviewView(LoginRequiredMixin, RoleRequiredMixin, View):
+    allowed_roles = VERIFIER_ROLES
+
+    def post(self, request, pk):
+        from apps.politics.services.influence import approve, reject
+
+        assessment = get_object_or_404(InfluenceAssessment, pk=pk)
+        decision = request.POST.get("decision")
+        note = request.POST.get("note", "").strip()
+        try:
+            if decision == "approve":
+                approve(assessment, request.user, note)
+                messages.success(request, "Assessment approved and published.")
+            elif decision == "reject":
+                reject(assessment, request.user, note)
+                messages.warning(request, "Assessment rejected and returned to the author.")
+            else:
+                messages.error(request, "Unknown decision.")
+        except PermissionError:
+            messages.error(request, "You cannot review this assessment (authors cannot approve their own work).")
+            return redirect("influence_detail", pk=pk)
+        return redirect("influence_detail", pk=pk)
+
+
+class ScenarioListView(ListView):
+    template_name = "politics/scenario_list.html"
+    context_object_name = "scenarios"
+
+    def get_queryset(self):
+        qs = GovernmentFormationScenario.objects.filter(**PUBLIC).select_related("election", "term")
+        if not (self.request.user.is_authenticated and self.request.user.can_view_analyst_notes):
+            qs = qs.filter(verification_status=settings.PUBLIC_VERIFICATION_STATUS)
+        return qs
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.forecasting import describe_model, latest_forecast
+
+        ctx = super().get_context_data(**kw)
+        rows = []
+        for scenario in ctx["scenarios"]:
+            rows.append({"scenario": scenario, "forecast": latest_forecast(scenario)})
+        ctx["rows"] = rows
+        ctx["model"] = describe_model()
+        ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
+        return ctx
+
+
+class ScenarioDetailView(DetailView):
+    template_name = "politics/scenario_detail.html"
+    context_object_name = "scenario"
+
+    def get_queryset(self):
+        qs = GovernmentFormationScenario.objects.select_related("election", "term").prefetch_related("key_actors")
+        if not (self.request.user.is_authenticated and self.request.user.can_view_analyst_notes):
+            qs = qs.filter(**PUBLIC)
+        return qs
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.forecasting import compute_scenario, describe_model, latest_forecast
+
+        ctx = super().get_context_data(**kw)
+        ctx["computed"] = compute_scenario(self.object)
+        ctx["forecast"] = latest_forecast(self.object)
+        ctx["model"] = describe_model()
+        ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
+        ctx["history"] = self.object.forecasts.all()[:10]
+        return ctx
+
+
+class ScenarioEditView(LoginRequiredMixin, RoleRequiredMixin, UpdateView):
+    template_name = "politics/scenario_form.html"
+    form_class = ScenarioForm
+    allowed_roles = ANALYST_ROLES
+
+    def get_queryset(self):
+        return GovernmentFormationScenario.objects.all()
+
+    def form_valid(self, form):
+        from apps.politics.services.forecasting import save_forecast
+
+        response = super().form_valid(form)
+        forecast = save_forecast(self.object, self.request.user)
+        if forecast.probability is None:
+            messages.warning(self.request, f"Assumptions saved. Model output: insufficient data — "
+                                           f"{forecast.insufficient_reason}")
+        else:
+            messages.success(self.request, f"Assumptions saved. New forecast snapshot: "
+                                            f"{float(forecast.probability):.1%}.")
+        return response
+
+    def get_success_url(self):
+        return reverse("scenario_detail", args=[self.object.pk])
+
+
+class ScenarioCompareView(TemplateView):
+    template_name = "politics/scenario_compare.html"
+
+    def get_context_data(self, **kw):
+        from apps.politics.services.forecasting import comparison_rows, describe_model
+
+        ctx = super().get_context_data(**kw)
+        scenarios = list(GovernmentFormationScenario.objects.filter(**PUBLIC).select_related("election", "term"))
+        ctx["rows"] = comparison_rows(scenarios)
+        ctx["model"] = describe_model()
+        ctx["is_analyst"] = getattr(self.request.user, "can_view_analyst_notes", False)
         return ctx

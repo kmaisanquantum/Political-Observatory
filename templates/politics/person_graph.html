@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static pngpo %}
+{% block title %}{{ politician.full_name }} · network · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500">
+  <a class="underline" href="{% url 'graph' %}">Power brokers</a> /
+  <a class="underline" href="{% url 'politician_detail' politician.pk %}">{{ politician.full_name }}</a> / network
+</nav>
+<h1 class="page-title mt-1">{{ politician.full_name }} — relationship network</h1>
+<p class="page-lede">People within {{ depth }} step{{ depth|pluralize }} of {{ politician.full_name }} through documented
+relationships. Filter by claim basis to see how each link is supported.</p>
+
+<div data-graph data-url="{% url 'graph_data' %}" data-person="{{ politician.pk }}" data-depth="{{ depth }}" class="mt-4">
+  <form data-graph-controls class="flex flex-wrap items-end gap-2" role="search">
+    <div>
+      <label class="label" for="evidence">Claim basis</label>
+      <select id="evidence" name="evidence" class="input">
+        <option value="">All claim bases</option>
+        {% for value, label in claim_basis_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <a class="btn-secondary btn-sm {% if depth == 1 %}btn-primary{% endif %}" href="?depth=1">1 step</a>
+      <a class="btn-secondary btn-sm {% if depth == 2 %}btn-primary{% endif %}" href="?depth=2">2 steps</a>
+      <a class="btn-secondary btn-sm {% if depth == 3 %}btn-primary{% endif %}" href="?depth=3">3 steps</a>
+    </div>
+    <a class="btn-secondary btn-sm" href="{% url 'politician_detail' politician.pk %}">Profile</a>
+  </form>
+  <p class="mt-2 text-xs text-ink-500" data-graph-status>Loading…</p>
+  <div data-cy class="mt-2 h-[520px] w-full rounded border border-ink-200 bg-white"></div>
+</div>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'vendor/cytoscape/cytoscape-3.30.2.min.js' %}"></script>
+  <script src="{% static 'js/graph.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Influence: {{ assessment.politician.full_name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500">
+  <a class="underline" href="{% url 'influence_list' %}">Influence assessments</a> /
+  <a class="underline" href="{% url 'politician_detail' assessment.politician.pk %}">{{ assessment.politician.full_name }}</a>
+</nav>
+<h1 class="page-title mt-1">{{ assessment.politician.full_name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  <span class="badge-draft">{{ assessment.get_status_display }}</span>
+  <span class="badge-draft">Confidence: {{ assessment.get_confidence_display }}</span>
+  <span class="badge-draft">Methodology {{ assessment.methodology_version }}</span>
+  {% status_badge assessment.verification_status %}
+</div>
+
+<div class="mt-4 grid gap-4 sm:grid-cols-3">
+  <div class="card card-body">
+    <div class="muted">Weighted score (estimate)</div>
+    <div class="text-3xl font-semibold tabular-nums">{% if breakdown.weighted_score is not None %}{{ breakdown.weighted_score }}{% else %}—{% endif %}</div>
+    <div class="mt-1 text-xs text-ink-500">out of 100, weighted by configured dimensions</div>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Coverage</div>
+    <div class="text-3xl font-semibold tabular-nums">{% widthratio breakdown.coverage 1 100 %}%</div>
+    <div class="mt-1 text-xs text-ink-500">{{ breakdown.scored_dimensions }} of {{ breakdown.active_dimensions }} active dimensions scored</div>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Review</div>
+    <div class="text-sm">Author: {{ assessment.author|default:"—" }}</div>
+    <div class="text-sm">Approver: {{ assessment.approver|default:"not yet approved" }}</div>
+    <div class="mt-1 text-xs text-ink-500">Updated {{ assessment.updated_at|short_date }}</div>
+  </div>
+</div>
+
+{% if assessment.summary %}<p class="mt-4 text-sm text-ink-700">{{ assessment.summary }}</p>{% endif %}
+
+<h2 class="section-title">Dimensions</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Dimension</th><th class="text-right">Weight</th><th class="text-right">Score</th><th>Rationale</th><th>Evidence</th></tr></thead>
+    <tbody>
+      {% for row in breakdown.rows %}
+        <tr>
+          <td>{{ row.dimension.label }}</td>
+          <td class="text-right tabular-nums">{{ row.dimension.weight }}</td>
+          <td class="text-right tabular-nums">{% if row.score %}{{ row.score.score }}{% else %}<span class="muted">not scored</span>{% endif %}</td>
+          <td class="text-sm text-ink-600">{{ row.score.rationale|default:"—" }}</td>
+          <td class="text-xs text-ink-500">
+            {% if row.score %}
+              {{ row.score.evidence_reference|default:"" }}
+              {% if row.score.source %} · {{ row.score.source.name }}{% endif %}
+              {% if row.score.source_url %} · <a class="underline" href="{{ row.score.source_url }}" rel="noopener noreferrer nofollow" target="_blank">link</a>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No influence dimensions are configured. An analyst must add them in Administration → Influence dimensions.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if assessment.limitations %}
+  <h2 class="section-title">Limitations</h2>
+  <p class="card card-body text-sm text-ink-700">{{ assessment.limitations }}</p>
+{% endif %}
+
+{% if can_approve %}
+  <h2 class="section-title">Review <span class="badge-analytical">internal</span></h2>
+  <form method="post" action="{% url 'influence_review' assessment.pk %}" class="card card-body max-w-2xl space-y-3">
+    {% csrf_token %}
+    <label class="label" for="note">Review note</label>
+    <textarea id="note" name="note" rows="3" class="input">{{ assessment.review_note }}</textarea>
+    <div class="flex gap-2">
+      <button class="btn-primary" name="decision" value="approve" type="submit">Approve and publish</button>
+      <button class="btn-secondary" name="decision" value="reject" type="submit">Reject</button>
+    </div>
+    <p class="help">You cannot approve an assessment you authored. Approval records your account as approver.</p>
+  </form>
+{% endif %}
+{% if is_analyst and assessment.analyst_notes %}
+  <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+  <p class="card card-body whitespace-pre-line border-amber-300 bg-amber-50 text-sm">{{ assessment.analyst_notes }}</p>
+{% endif %}
+{% endblock %}

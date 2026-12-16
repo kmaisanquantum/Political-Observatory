@@ -347,3 +347,161 @@ class PoliticalRelationship(ProvenanceModel, EvidenceMixin):
             raise ValidationError("A person cannot have a relationship with themselves.")
         if self.valid_from and self.valid_to and self.valid_to < self.valid_from:
             raise ValidationError("End date cannot be before start date.")
+
+
+class InfluenceDimension(models.Model):
+    """A configurable dimension of influence. Weights are set by analysts, not the code."""
+
+    key = models.SlugField(max_length=40, unique=True)
+    label = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+    weight = models.PositiveSmallIntegerField(default=20, help_text="Relative weight (0-100).")
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "label"]
+
+    def __str__(self):
+        return f"{self.label} ({self.weight})"
+
+    def clean(self):
+        if not 0 <= self.weight <= 100:
+            raise ValidationError("Weight must be between 0 and 100.")
+
+
+class InfluenceAssessment(ProvenanceModel):
+    """An analyst's structured estimate of one person's influence.
+
+    Never a measurement: it is an estimate with stated dimensions, weights,
+    sources, an author and an approver. Only approved assessments are public.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted for approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        SUPERSEDED = "superseded", "Superseded"
+
+    class Confidence(models.TextChoices):
+        LOW = "low", "Low"
+        MEDIUM = "medium", "Medium"
+        HIGH = "high", "High"
+
+    politician = models.ForeignKey(Politician, on_delete=models.CASCADE, related_name="influence_assessments")
+    term = models.ForeignKey(ParliamentaryTerm, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="influence_assessments")
+    methodology_version = models.CharField(max_length=20, default="1.0")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    confidence = models.CharField(max_length=6, choices=Confidence.choices, default=Confidence.LOW)
+    summary = models.TextField(blank=True, help_text="Short public rationale.")
+    limitations = models.TextField(blank=True, help_text="What this estimate cannot tell you.")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="influence_assessments_authored")
+    approver = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="influence_assessments_approved")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+    analyst_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [models.CheckConstraint(condition=~Q(status="approved") | Q(approver__isnull=False),
+                                              name="influence_approved_needs_approver")]
+
+    def __str__(self):
+        return f"Influence: {self.politician} ({self.get_status_display()})"
+
+    def clean(self):
+        super().clean()
+        if self.status == self.Status.APPROVED and self.approver_id is None:
+            raise ValidationError({"approver": "An approved assessment must record its approver."})
+        if self.author_id and self.approver_id and self.author_id == self.approver_id:
+            raise ValidationError({"approver": "The approver must be someone other than the author."})
+
+
+class InfluenceScore(models.Model):
+    assessment = models.ForeignKey(InfluenceAssessment, on_delete=models.CASCADE, related_name="scores")
+    dimension = models.ForeignKey(InfluenceDimension, on_delete=models.PROTECT, related_name="scores")
+    score = models.PositiveSmallIntegerField(help_text="0-100 estimate for this dimension.")
+    rationale = models.TextField(blank=True)
+    evidence_reference = models.CharField(max_length=300, blank=True)
+    source = models.ForeignKey("core.Source", null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="influence_scores")
+    source_url = models.URLField(blank=True)
+
+    class Meta:
+        ordering = ["dimension__sort_order"]
+        constraints = [
+            models.UniqueConstraint(fields=["assessment", "dimension"], name="uniq_score_per_dimension"),
+            models.CheckConstraint(condition=Q(score__lte=100), name="influence_score_0_100"),
+        ]
+
+    def __str__(self):
+        return f"{self.dimension.label}: {self.score}"
+
+
+class GovernmentFormationScenario(ProvenanceModel):
+    """One scenario for forming a government after an election.
+
+    A: incumbent retains. B: opposition alternative. C: realignment.
+    D: new kingmaker bloc. Assumptions are editable JSON; nothing is hardcoded.
+    """
+
+    class Kind(models.TextChoices):
+        INCUMBENT = "A_incumbent", "A · Incumbent retains"
+        OPPOSITION = "B_opposition", "B · Opposition alternative"
+        REALIGNMENT = "C_realignment", "C · Realignment"
+        KINGMAKER = "D_kingmaker", "D · New kingmaker bloc"
+
+    class Confidence(models.TextChoices):
+        LOW = "low", "Low"
+        MEDIUM = "medium", "Medium"
+        HIGH = "high", "High"
+
+    name = models.CharField(max_length=200)
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    election = models.ForeignKey(Election, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="scenarios")
+    term = models.ForeignKey(ParliamentaryTerm, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="scenarios")
+    description = models.TextField(blank=True)
+    assumptions = models.JSONField(default=dict, blank=True,
+                                   help_text="majority_threshold, logistic_slope, bloc_parties, seat_transfers, "
+                                             "effective_seats_factor, minimum_seat_coverage")
+    assumptions_note = models.TextField(blank=True, help_text="Why these assumptions were chosen.")
+    supporting_evidence = models.TextField(blank=True)
+    contradictory_evidence = models.TextField(blank=True)
+    key_actors = models.ManyToManyField(Politician, blank=True, related_name="formation_scenarios")
+    key_actors_note = models.CharField(max_length=300, blank=True)
+    confidence = models.CharField(max_length=6, choices=Confidence.choices, default=Confidence.LOW)
+    analyst_notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["kind", "name"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} · {self.name}"
+
+
+class Forecast(models.Model):
+    """An immutable snapshot of a scenario calculation, for audit and comparison."""
+
+    scenario = models.ForeignKey(GovernmentFormationScenario, on_delete=models.CASCADE, related_name="forecasts")
+    probability = models.DecimalField(max_digits=5, decimal_places=4, null=True, blank=True)
+    insufficient_reason = models.CharField(max_length=300, blank=True)
+    model_version = models.CharField(max_length=20)
+    seat_basis = models.JSONField(default=dict)
+    inputs = models.JSONField(default=dict)
+    computed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    computed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-computed_at"]
+        get_latest_by = "computed_at"
+
+    def __str__(self):
+        value = f"{float(self.probability):.1%}" if self.probability is not None else "insufficient data"
+        return f"{self.scenario} · {value}"

@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from apps.core.admin import ProvenanceAdmin, RoleAdmin
 from . import models as m
@@ -130,3 +130,106 @@ class PoliticalRelationshipAdmin(ProvenanceAdmin):
         ("Details", {"fields": ("description", "valid_from", "valid_to")}),
         ("Verification", {"fields": ("verification_status", "verified_by", "verified_at", "created_by")}),
     )
+
+
+class InfluenceScoreInline(admin.TabularInline):
+    model = m.InfluenceScore
+    extra = 0
+    fields = ("dimension", "score", "rationale", "evidence_reference", "source", "source_url")
+
+
+@admin.register(m.InfluenceDimension)
+class InfluenceDimensionAdmin(RoleAdmin):
+    list_display = ("label", "key", "weight", "is_active", "sort_order")
+    list_editable = ("weight", "is_active", "sort_order")
+    search_fields = ("label", "key")
+
+
+@admin.register(m.InfluenceAssessment)
+class InfluenceAssessmentAdmin(ProvenanceAdmin):
+    list_display = ("politician", "status", "confidence", "author", "approver", "updated_at")
+    list_filter = ProvenanceAdmin.list_filter + ("status", "confidence")
+    search_fields = ("politician__full_name", "summary")
+    autocomplete_fields = ("politician",)
+    inlines = [InfluenceScoreInline]
+    actions = ["submit_for_approval", "approve_selected"]
+    fieldsets = (
+        (None, {"fields": ("politician", "term", "methodology_version", "status", "confidence")}),
+        ("Rationale", {"fields": ("summary", "limitations", "analyst_notes")}),
+        ("Workflow", {"fields": ("author", "approver", "submitted_at", "reviewed_at", "review_note")}),
+        ("Provenance", {"fields": ("verification_status", "verified_by", "verified_at", "created_by")}),
+    )
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if request.user.can_view_analyst_notes:
+            return fields
+        return [f for f in fields if f != "analyst_notes"]
+
+    @admin.action(description="Submit for approval")
+    def submit_for_approval(self, request, queryset):
+        from apps.politics.services.influence import submit
+
+        count = 0
+        for assessment in queryset:
+            if assessment.status in (m.InfluenceAssessment.Status.DRAFT, m.InfluenceAssessment.Status.REJECTED):
+                submit(assessment)
+                count += 1
+        self.message_user(request, f"{count} assessment(s) submitted for approval.")
+
+    @admin.action(description="Approve selected (records you as approver)")
+    def approve_selected(self, request, queryset):
+        from apps.politics.services.influence import approve
+
+        approved = 0
+        for assessment in queryset:
+            if assessment.author_id == request.user.pk:
+                self.message_user(request, f"Skipped {assessment}: you are the author.",
+                                  level=messages.WARNING)
+                continue
+            approve(assessment, request.user, "Approved via admin action.")
+            approved += 1
+        self.message_user(request, f"{approved} assessment(s) approved.")
+
+
+@admin.register(m.InfluenceScore)
+class InfluenceScoreAdmin(RoleAdmin):
+    list_display = ("assessment", "dimension", "score")
+    list_filter = ("dimension",)
+
+
+@admin.register(m.GovernmentFormationScenario)
+class GovernmentFormationScenarioAdmin(ProvenanceAdmin):
+    list_display = ("name", "kind", "term", "confidence", "verification_status", "updated_at")
+    list_filter = ProvenanceAdmin.list_filter + ("kind", "confidence")
+    search_fields = ("name", "description")
+    filter_horizontal = ("key_actors",)
+    actions = ["recompute_forecast"]
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if request.user.can_view_analyst_notes:
+            return fields
+        return [f for f in fields if f != "analyst_notes"]
+
+    @admin.action(description="Recompute and store a forecast snapshot")
+    def recompute_forecast(self, request, queryset):
+        from apps.politics.services.forecasting import save_forecast
+
+        for scenario in queryset:
+            forecast = save_forecast(scenario, request.user)
+            value = "insufficient data" if forecast.probability is None else f"{float(forecast.probability):.1%}"
+            self.message_user(request, f"{scenario}: {value}")
+
+
+@admin.register(m.Forecast)
+class ForecastAdmin(RoleAdmin):
+    list_display = ("scenario", "probability", "insufficient_reason", "model_version", "computed_at")
+    readonly_fields = ("scenario", "probability", "insufficient_reason", "model_version", "seat_basis", "inputs",
+                       "computed_by", "computed_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

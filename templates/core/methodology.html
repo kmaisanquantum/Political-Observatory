@@ -43,9 +43,13 @@ where the evidence base is thin, the platform shows “insufficient data” rath
 
 <h2 class="section-title">4. Influence assessments</h2>
 <div class="card card-body prose-note">
-  <p>Influence scores are a structured analytical estimate, not an objective measurement. Each assessment records the
-    author, the sources, the dimensions and weights used, and the approver. Scores are normalised to 0–100 against the
-    configured maximum for each dimension.</p>
+  <p>Influence scores are a structured analytical estimate. They are not a measurement of influence and not an
+    objective quantity. Each assessment records the author, the sources, the dimensions and weights used, and the
+    approver. Scores are 0–100 per dimension and combined as a weighted mean over the active dimensions; the platform
+    also shows coverage, the share of active dimensions that were actually scored.</p>
+  <p>Workflow: an analyst drafts the assessment with sources, submits it, and a different analyst with verification
+    rights approves or rejects it. An approved assessment must record its approver, and authors cannot approve their own
+    work. Only approved assessments are public.</p>
   {% if influence_dimensions %}
     <table class="table mt-3">
       <thead><tr><th>Dimension</th><th class="text-right">Default weight</th></tr></thead>
@@ -73,12 +77,16 @@ where the evidence base is thin, the platform shows “insufficient data” rath
     <div><dt class="font-medium">Methodology version</dt><dd>{{ forecast_model.version }}</dd></div>
     <div><dt class="font-medium">Majority threshold</dt><dd>{{ forecast_model.majority_threshold|pct:0 }} of seats</dd></div>
     <div><dt class="font-medium">Logistic slope</dt><dd>{{ forecast_model.logistic_slope }}</dd></div>
-    <div><dt class="font-medium">Probability</dt><dd>p = 1 / (1 + exp(−slope × (bloc share − threshold)))</dd></div>
+    <div><dt class="font-medium">Probability (A, B, C)</dt><dd>p = 1 / (1 + exp(−slope × (bloc share − threshold)))</dd></div>
+    <div><dt class="font-medium">Probability (D, kingmaker)</dt><dd>p = P(bloc below threshold) × P(largest rival below threshold)</dd></div>
+    <div><dt class="font-medium">Minimum verified coverage</dt><dd>{{ forecast_model.minimum_seat_coverage|pct:0 }} of the term's configured seats</dd></div>
+    <div><dt class="font-medium">Effective seats factor</dt><dd>{{ forecast_model.effective_seats_factor }}</dd></div>
   </dl>
   <p class="mt-3"><strong>Limitations.</strong> The model has no polling input, does not model individual electorates
     beyond their verified seat holder, and treats analyst assumptions as data. Probability is a statement about the
-    scenario's arithmetic under those assumptions, not a prediction of the election outcome. When verified seat data or
-    bloc assignment is missing, the platform shows “insufficient data” instead of a probability.</p>
+    scenario's arithmetic under those assumptions, not a prediction of the election outcome. When verified seat data,
+    minimum coverage or bloc assignment is missing, the platform shows “insufficient data” instead of a probability.
+    Every save of the assumptions stores an immutable snapshot, so the numbers a report cited can be reproduced.</p>
 </div>
 
 <h2 class="section-title">6. Corrections and right of reply</h2>

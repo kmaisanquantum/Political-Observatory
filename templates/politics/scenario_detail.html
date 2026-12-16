@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ scenario.name }} · Government formation · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500">
+  <a class="underline" href="{% url 'scenario_list' %}">Government formation</a> / {{ scenario.name }}
+</nav>
+<h1 class="page-title mt-1">{{ scenario.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  <span class="badge-draft">{{ scenario.get_kind_display }}</span>
+  <span class="badge-draft">Confidence: {{ scenario.get_confidence_display }}</span>
+  <span class="badge-draft">Model {{ model.version }}</span>
+  {% status_badge scenario.verification_status %}
+</div>
+{% if scenario.description %}<p class="page-lede">{{ scenario.description }}</p>{% endif %}
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="card card-body">
+    <div class="muted">Model probability</div>
+    {% if computed.probability is not None %}
+      <div class="text-3xl font-semibold tabular-nums">{{ computed.probability|pct }}</div>
+      <div class="mt-1 text-xs text-ink-500">logistic model output, not a measurement</div>
+    {% else %}
+      <div class="text-lg font-semibold text-amber-700">insufficient data</div>
+      <div class="mt-1 text-xs text-amber-800">{{ computed.insufficient_reason }}</div>
+    {% endif %}
+  </div>
+  <div class="card card-body">
+    <div class="muted">Bloc seats</div>
+    <div class="text-3xl font-semibold tabular-nums">{{ computed.bloc_seats }}<span class="text-base text-ink-500"> / {{ computed.total_seats }}</span></div>
+    <div class="mt-1 text-xs text-ink-500">threshold {{ computed.threshold_seats|default:"—" }} seats</div>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Verified seat coverage</div>
+    <div class="text-3xl font-semibold tabular-nums">{% if computed.coverage is not None %}{% widthratio computed.coverage 1 100 %}%{% else %}—{% endif %}</div>
+    <div class="mt-1 text-xs text-ink-500">of the configured term size</div>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Last updated</div>
+    <div class="text-sm">{% if forecast %}{{ forecast.computed_at|short_date }}{% else %}not yet calculated{% endif %}</div>
+    <div class="mt-1 text-xs text-ink-500">snapshot {{ forecast.pk|default:"—" }}</div>
+  </div>
+</div>
+
+<h2 class="section-title">Evidence</h2>
+<div class="grid gap-4 lg:grid-cols-2">
+  <div class="card card-body">
+    <h3 class="text-sm font-semibold">Supporting evidence</h3>
+    <p class="mt-2 whitespace-pre-line text-sm text-ink-700">{{ scenario.supporting_evidence|default:"Not recorded." }}</p>
+  </div>
+  <div class="card card-body">
+    <h3 class="text-sm font-semibold">Contradictory evidence</h3>
+    <p class="mt-2 whitespace-pre-line text-sm text-ink-700">{{ scenario.contradictory_evidence|default:"Not recorded." }}</p>
+  </div>
+</div>
+
+<h2 class="section-title">Assumptions</h2>
+<div class="card">
+  <table class="table">
+    <tbody>
+      <tr><th class="w-1/3">Majority threshold</th><td>{% widthratio computed.assumptions.majority_threshold 1 100 %}% of effective seats</td></tr>
+      <tr><th>Effective seats factor</th><td>{{ computed.assumptions.effective_seats_factor }}</td></tr>
+      <tr><th>Logistic slope</th><td>{{ computed.assumptions.logistic_slope }}</td></tr>
+      <tr><th>Minimum verified seat coverage</th><td>{% widthratio computed.assumptions.minimum_seat_coverage 1 100 %}%</td></tr>
+      <tr><th>Bloc parties</th><td>
+        {% for row in computed.by_party %}{% if row.party_id in computed.assumptions.bloc_parties %}{{ row.party }}{% if not forloop.last %}, {% endif %}{% endif %}{% empty %}—{% endfor %}
+        <span class="muted">(source: {{ computed.assumptions.bloc_source|default:"analyst assumption" }})</span>
+      </td></tr>
+      <tr><th>Seat transfers</th><td>{{ computed.assumptions.seat_transfers|default:"none" }}</td></tr>
+    </tbody>
+  </table>
+</div>
+{% if scenario.assumptions_note %}<p class="mt-2 text-sm text-ink-600">{{ scenario.assumptions_note }}</p>{% endif %}
+
+<h2 class="section-title">Seat basis</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Party</th><th class="text-right">Verified seats</th></tr></thead>
+    <tbody>
+      {% for row in computed.by_party %}
+        <tr><td>{{ row.party }}</td><td class="text-right tabular-nums">{{ row.seats }}</td></tr>
+      {% empty %}
+        <tr><td colspan="2" class="text-ink-500">No verified seat data.</td></tr>
+      {% endfor %}
+      {% if computed.unassigned %}
+        <tr><td class="text-ink-500">Affiliation not recorded</td><td class="text-right tabular-nums">{{ computed.unassigned }}</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Key actors</h2>
+<div class="card card-body text-sm">
+  {% for actor in scenario.key_actors.all %}
+    <a class="underline" href="{% url 'politician_detail' actor.pk %}">{{ actor.full_name }}</a>{% if not forloop.last %}, {% endif %}
+  {% empty %}
+    <span class="text-ink-600">None recorded.</span>
+  {% endfor %}
+  {% if scenario.key_actors_note %}<p class="mt-2 text-ink-600">{{ scenario.key_actors_note }}</p>{% endif %}
+</div>
+
+{% if is_analyst %}
+  <h2 class="section-title">Forecast snapshots <span class="badge-analytical">internal</span></h2>
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>Computed</th><th class="text-right">Probability</th><th>Bloc seats</th><th>Coverage</th><th>By</th></tr></thead>
+      <tbody>
+        {% for f in history %}
+          <tr>
+            <td>{{ f.computed_at|short_date }}</td>
+            <td class="text-right tabular-nums">{% if f.probability is not None %}{{ f.probability|pct }}{% else %}insufficient data{% endif %}</td>
+            <td>{{ f.seat_basis.bloc_seats }}/{{ f.seat_basis.total_seats }}</td>
+            <td>{% if f.seat_basis.coverage %}{% widthratio f.seat_basis.coverage 1 100 %}%{% else %}—{% endif %}</td>
+            <td>{{ f.computed_by|default:"—" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-ink-500">No snapshots yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-3"><a class="btn-primary" href="{% url 'scenario_edit' scenario.pk %}">Edit assumptions</a></p>
+  {% if scenario.analyst_notes %}
+    <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+    <p class="card card-body whitespace-pre-line border-amber-300 bg-amber-50 text-sm">{{ scenario.analyst_notes }}</p>
+  {% endif %}
+{% endif %}
+{% record_annotations scenario %}
+{% endblock %}

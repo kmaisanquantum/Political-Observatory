@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Compare formation scenarios · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Compare scenarios</h1>
+<p class="page-lede">Side-by-side model output for every published scenario. Model {{ model.version }}, majority threshold
+{% widthratio model.majority_threshold 1 100 %}% of effective seats. “Insufficient data” means the model refused to
+produce a number.</p>
+
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Scenario</th><th>Kind</th><th class="text-right">Probability</th><th class="text-right">Bloc seats</th>
+        <th class="text-right">Threshold</th><th class="text-right">Coverage</th><th>Confidence</th><th>Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a class="underline" href="{% url 'scenario_detail' row.scenario.pk %}">{{ row.scenario.name }}</a></td>
+          <td>{{ row.scenario.get_kind_display }}</td>
+          <td class="text-right tabular-nums">
+            {% if row.computed.probability is not None %}{{ row.computed.probability|pct }}{% else %}<span class="text-amber-700">insufficient data</span>{% endif %}
+          </td>
+          <td class="text-right tabular-nums">{{ row.computed.bloc_seats }}/{{ row.computed.total_seats }}</td>
+          <td class="text-right tabular-nums">{{ row.computed.threshold_seats|default:"—" }}</td>
+          <td class="text-right tabular-nums">{% if row.computed.coverage is not None %}{% widthratio row.computed.coverage 1 100 %}%{% else %}—{% endif %}</td>
+          <td>{{ row.scenario.get_confidence_display }}</td>
+          <td class="text-xs text-ink-500">{% if row.forecast %}{{ row.forecast.computed_at|short_date }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="text-ink-500">No published scenarios.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if not rows %}{% endif %}
+<p class="mt-3 text-xs text-ink-500">Changing an assumption changes the model output; snapshots preserve what the model
+said at the time. <a class="underline" href="{% url 'methodology' %}">Methodology and limitations</a>.</p>
+{% if is_analyst %}<p class="mt-3 text-xs text-ink-500">Analysts: edit assumptions from a scenario page; each save stores a new snapshot.</p>{% endif %}
+{% endblock %}

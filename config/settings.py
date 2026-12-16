@@ -220,10 +220,14 @@ INFLUENCE_DEFAULT_DIMENSIONS = [
     ("coalition", "Coalition leverage", 10),
 ]
 FORECAST_METHODOLOGY_VERSION = "1.0"
+# Defaults for the forecast model. Every scenario can override them, and the
+# effective values are stored with each forecast snapshot.
 FORECAST_DEFAULT_ASSUMPTIONS = {
     "majority_threshold": 0.5,
     "logistic_slope": 12.0,
-    "transfer_rate": 0.0,
+    "minimum_seat_coverage": 0.5,
+    "effective_seats_factor": 1.0,
+    "seat_transfers": {},
 }
 
 # --------------------------------------------------------------------------
