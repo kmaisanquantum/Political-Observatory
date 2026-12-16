@@ -20,9 +20,12 @@ class SourceCategory(models.TextChoices):
     PARTY = "party", "Political party publication"
     ACCOUNTABILITY = "accountability", "ICAC / Ombudsman / Auditor-General"
     GOVERNMENT = "government", "Government / departmental"
+    TREASURY = "treasury", "Treasury / budget"
+    STATISTICS = "statistics", "National statistical office"
     COURT = "court", "Court / legal"
     PROCUREMENT = "procurement", "Procurement / budget"
     RESEARCH = "research", "Research / NGO"
+    OPEN_DATA = "open_data", "Open-data repository"
     MEDIA = "media", "Media"
     MANUAL = "manual", "Manual upload"
 

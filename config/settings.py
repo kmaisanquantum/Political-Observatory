@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     "apps.accountability",
     "apps.intelligence",
     "apps.reporting",
+    "apps.connectors",
 ]
 
 MIDDLEWARE = [
