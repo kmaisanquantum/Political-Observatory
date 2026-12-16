@@ -1,3 +1,10 @@
 from django.urls import path
 
-urlpatterns = []
+from . import views
+
+urlpatterns = [
+    path("media/", views.MediaView.as_view(), name="news_list"),
+    path("risk/", views.RiskListView.as_view(), name="risk_list"),
+    path("risk/alerts/", views.AlertListView.as_view(), name="alert_list"),
+    path("risk/<int:pk>/", views.RiskDetailView.as_view(), name="risk_detail"),
+]

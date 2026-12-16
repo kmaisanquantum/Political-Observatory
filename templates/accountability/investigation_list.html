@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Investigations · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'accountability_list' %}">Corruption watch</a> / Investigations</nav>
+<h1 class="page-title mt-1">Investigations</h1>
+<p class="page-lede">An investigation records that a matter is being examined. It is not a finding against any person.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Investigation</th><th>Stage</th><th>Lead body</th><th>Opened</th><th>Subject</th></tr></thead>
+    <tbody>
+      {% for item in investigations %}
+        <tr>
+          <td>{{ item.title }}</td>
+          <td>{% stage_badge item.stage %}</td>
+          <td>{{ item.lead_body|default:"—" }}</td>
+          <td>{{ item.opened_date|short_date|default:"—" }}</td>
+          <td>{{ item.subject_politician|default:item.subject_department|default:item.subject_text|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified investigations.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

@@ -105,3 +105,31 @@
   filtering, workspace readiness, date ordering, unverified workspace hidden). Whole suite: 85 tests green.
 - Verified in the container: all Phase 4 routes return 200 and the GeoJSON endpoint returns an empty
   FeatureCollection until boundaries are verified.
+
+## Phase 5 - accountability, public money, performance, media and risk (2026-12-16)
+- New app `apps/accountability`: `Investigation`, `AccountabilityRecord`, `CourtCase`, `AuditReport` share the
+  eight-stage `Stage` classification (allegation, reported concern, investigation commenced, official
+  findings, court proceedings, conviction, acquittal, dismissed/withdrawn). Enforced twice: a model `clean()`
+  and a database check constraint forbid a finding on an allegation; official findings and convictions
+  require finding text; a conviction must link to a court case; investigations cannot record convictions or
+  acquittals; a decided case needs a decision date; every court record and audit report must cite a
+  documentary reference. Audit reports cannot be recorded at the allegation stage.
+- Money chain: `GovernmentDepartment`, `BudgetAllocation`, `PublicProject`, `Contractor`,
+  `ProcurementContract` and `AuditReport` with `AuditContractLink`. A procurement record cannot be saved
+  without an `evidence_reference`, an audit report cannot be saved without one, and a chain link needs its
+  own page/paragraph reference. `/public-money/projects/<id>/` renders the chain and states explicitly when
+  no audit record links to a contract.
+- `PolicyCommitment` and `PerformanceAssessment` with the six statuses, evidence and a review date. In
+  progress, delayed and completed assessments require evidence; unable to verify does not.
+- New app `apps/intelligence`: `PublicStatement` (paraphrase plus an optional quote capped at 600 characters)
+  and `NewsArticle` (title, publication, URL, date, 500-character note, no body field — media is linked, never
+  republished). `PoliticalRisk`, `RiskIndicator`, `RiskIndicatorReading` and `IntelligenceAlert`: the score is
+  a weighted mean of the latest reading per active indicator with inverted-indicator support, configurable
+  thresholds per risk (defaults in settings), and a minimum coverage rule that withholds the score as
+  "insufficient data". `evaluate_risk_alerts` (and an admin action) raises an alert only when the level
+  changes and stores the readings that triggered it. Alerts are internal: the list requires an analyst role
+  and they are hidden from public risk pages.
+- Tests: 40 new tests (stage rules and DB constraints, evidence requirements across the chain, chain view
+  rendering with and without links, verified-only sums, performance evidence rules, media caps, risk scoring,
+  thresholds, inversion, coverage, alert deduplication, internal alert access). Whole suite: 125 tests green.
+- Verified in the container: every Phase 5 route returns 200; `/risk/alerts/` redirects anonymous users.

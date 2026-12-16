@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Public money · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Public money</h1>
+<p class="page-lede">Budget allocations, projects, procurements and audit findings. A link between two records exists only
+where a documentary reference is recorded. Figures are cited; where no verified figure exists the page shows “—” rather
+than an estimate.</p>
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="card card-body"><div class="muted">Departments</div><div class="text-2xl font-semibold tabular-nums">{{ department_count }}</div></div>
+  <div class="card card-body"><div class="muted">Projects</div><div class="text-2xl font-semibold tabular-nums">{{ project_count }}</div></div>
+  <div class="card card-body"><div class="muted">Procurement contracts</div><div class="text-2xl font-semibold tabular-nums">{{ contract_count }}</div></div>
+  <div class="card card-body"><div class="muted">Audit reports</div><div class="text-2xl font-semibold tabular-nums">{{ audit_count }}</div></div>
+</div>
+
+<p class="mt-3 text-sm text-ink-600">Verified budget allocated in recorded allocations:
+  <strong>{% if total_budget %}{{ total_budget|money }}{% else %}—{% endif %}</strong>
+  <span class="muted">(sum of verified allocations only; not a national budget total)</span></p>
+
+<h2 class="section-title">Allocations by department</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Department</th><th class="text-right">Verified allocation</th></tr></thead>
+    <tbody>
+      {% for department in by_department %}
+        <tr>
+          <td><a class="underline" href="{% url 'department_detail' department.pk %}">{{ department }}</a></td>
+          <td class="text-right tabular-nums">{% if department.allocated %}{{ department.allocated|money }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="2" class="text-ink-500">No verified departments or allocations.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="mt-6 grid gap-4 lg:grid-cols-2">
+  <div>
+    <h2 class="section-title">Recent projects</h2>
+    <div class="card divide-y divide-ink-100">
+      {% for project in recent_projects %}
+        <a class="card-body block text-sm hover:bg-ink-50" href="{% url 'project_detail' project.pk %}">
+          {{ project.name }} <span class="muted">{{ project.department|default:"" }}</span>
+        </a>
+      {% empty %}
+        <div class="card-body text-sm text-ink-500">No verified projects.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div>
+    <h2 class="section-title">Recent audit reports</h2>
+    <div class="card divide-y divide-ink-100">
+      {% for report in recent_audits %}
+        <div class="card-body text-sm">
+          {{ report.title }} <span class="muted">{{ report.auditor }}</span>
+        </div>
+      {% empty %}
+        <div class="card-body text-sm text-ink-500">No verified audit reports.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<p class="mt-4 flex flex-wrap gap-3 text-xs">
+  <a class="underline" href="{% url 'department_list' %}">All departments</a>
+  <a class="underline" href="{% url 'audit_list' %}">Audit reports</a>
+  <a class="underline" href="{% url 'accountability_list' %}">Corruption watch</a>
+</p>
+{% endblock %}

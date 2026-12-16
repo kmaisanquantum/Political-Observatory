@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ record.title }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'accountability_list' %}">Corruption watch</a> / {{ record.title }}</nav>
+<h1 class="page-title mt-1">{{ record.title }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  {% stage_badge record.stage %}
+  {% status_badge record.claim_basis record.get_claim_basis_display %}
+  <span class="badge-draft">{{ record.get_evidence_type_display }}</span>
+  <span class="badge-draft">Confidence: {{ record.get_confidence_display }}</span>
+</div>
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2">
+  <div class="card card-body">
+    <div class="muted">Subject</div>
+    <div class="text-sm">
+      {% if record.subject_politician %}<a class="underline" href="{% url 'politician_detail' record.subject_politician.pk %}">{{ record.subject_politician.full_name }}</a>{% endif %}
+      {% if record.subject_department %}<div>{{ record.subject_department }}</div>{% endif %}
+      {% if record.subject_text %}<div>{{ record.subject_text }}</div>{% endif %}
+      {% if not record.subject_politician and not record.subject_department and not record.subject_text %}—{% endif %}
+    </div>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Evidence</div>
+    <div class="text-sm">{{ record.evidence_reference|default:"No documentary reference recorded." }}</div>
+    {% if record.source_url %}<div class="mt-1 text-xs"><a class="underline" href="{{ record.source_url }}" rel="noopener noreferrer nofollow" target="_blank">Source link</a></div>{% endif %}
+    {% if record.evidence_document %}<div class="mt-1 text-xs">Document on file: {{ record.evidence_document.title }}</div>{% endif %}
+  </div>
+</div>
+
+{% if record.allegation_text %}
+  <h2 class="section-title">What is alleged</h2>
+  <p class="card card-body text-sm text-ink-700">{{ record.allegation_text }}</p>
+  <p class="mt-1 text-xs text-ink-500">This describes an allegation at the stage shown above. It is not a finding.</p>
+{% endif %}
+{% if record.finding_text %}
+  <h2 class="section-title">Finding or verdict</h2>
+  <p class="card card-body text-sm text-ink-700">{{ record.finding_text }}</p>
+{% endif %}
+{% if record.outcome_text %}
+  <h2 class="section-title">Outcome</h2>
+  <p class="card card-body text-sm text-ink-700">{{ record.outcome_text }}</p>
+{% endif %}
+
+<div class="mt-4 grid gap-4 sm:grid-cols-2">
+  <div class="card card-body">
+    <div class="muted">Linked records</div>
+    <ul class="mt-1 space-y-1 text-sm">
+      {% if record.investigation %}<li>Investigation: {{ record.investigation.title }}</li>{% endif %}
+      {% if record.court_case %}<li>Court case: {{ record.court_case.case_number }} ({{ record.court_case.court }})</li>{% endif %}
+      {% if record.audit_report %}<li>Audit report: {{ record.audit_report.title }}</li>{% endif %}
+      {% if not record.investigation and not record.court_case and not record.audit_report %}<li class="muted">None linked.</li>{% endif %}
+    </ul>
+  </div>
+  <div class="card card-body">
+    <div class="muted">Amount and period</div>
+    <div class="text-sm">{% if record.amount_involved %}{{ record.amount_involved|money:record.currency }}{% else %}Amount not recorded{% endif %}</div>
+    <div class="text-xs text-ink-500">{{ record.period_start|short_date|default:"—" }} to {{ record.period_end|short_date|default:"—" }}</div>
+  </div>
+</div>
+{% record_annotations record %}
+{% endblock %}

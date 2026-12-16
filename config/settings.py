@@ -219,6 +219,15 @@ INFLUENCE_DEFAULT_DIMENSIONS = [
     ("electoral", "Electoral weight", 15),
     ("coalition", "Coalition leverage", 10),
 ]
+# Risk scoring: weighted mean of analyst readings, bucketed by these thresholds.
+RISK_THRESHOLDS = {
+    "low": 0,
+    "moderate": 40,
+    "high": 65,
+    "critical": 85,
+}
+RISK_MINIMUM_COVERAGE = 0.5
+
 FORECAST_METHODOLOGY_VERSION = "1.0"
 # Defaults for the forecast model. Every scenario can override them, and the
 # effective values are stored with each forecast snapshot.

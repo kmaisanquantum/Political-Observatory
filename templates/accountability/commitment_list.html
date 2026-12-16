@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Government performance · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Government performance</h1>
+<p class="page-lede">Policy commitments and their latest assessed status. Each assessment carries evidence and a review
+date. “Unable to verify” is used when the record cannot be established, never guessed.</p>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Commitment</th><th>Made by</th><th>Made</th><th>Due</th><th>Latest status</th><th>Assessed</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a class="underline" href="{% url 'commitment_detail' row.commitment.pk %}">{{ row.commitment.title }}</a></td>
+          <td>{{ row.commitment.politician|default:row.commitment.party|default:row.commitment.department|default:"—" }}</td>
+          <td>{{ row.commitment.made_date|short_date|default:"—" }}</td>
+          <td>{{ row.commitment.due_date|short_date|default:"—" }}</td>
+          <td>{% if row.latest %}<span class="badge-draft">{{ row.latest.get_status_display }}</span>{% else %}<span class="text-ink-500">not assessed</span>{% endif %}</td>
+          <td class="text-xs text-ink-500">{% if row.latest %}{{ row.latest.assessment_date|short_date }}{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No verified commitments.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

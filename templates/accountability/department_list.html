@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Departments · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'public_money' %}">Public money</a> / Departments</nav>
+<h1 class="page-title mt-1">Government departments</h1>
+<div class="mt-4 card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Department</th><th class="text-right">Allocations</th><th class="text-right">Projects</th><th>Website</th></tr></thead>
+    <tbody>
+      {% for department in departments %}
+        <tr>
+          <td><a class="underline" href="{% url 'department_detail' department.pk %}">{{ department }}</a></td>
+          <td class="text-right tabular-nums">{{ department.allocations.count }}</td>
+          <td class="text-right tabular-nums">{{ department.projects.count }}</td>
+          <td class="text-xs">{% if department.website %}<a class="underline" href="{{ department.website }}" rel="noopener noreferrer nofollow" target="_blank">site</a>{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No verified departments.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

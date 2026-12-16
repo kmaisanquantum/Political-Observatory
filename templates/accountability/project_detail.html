@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ project.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'public_money' %}">Public money</a> / {{ project.name }}</nav>
+<h1 class="page-title mt-1">{{ project.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  <span class="badge-draft">{{ project.get_status_display }}</span>
+  {% status_badge project.verification_status %}
+  {% if project.electorate %}<a class="badge-draft" href="{% url 'electorate_detail' project.electorate.pk %}">{{ project.electorate }}</a>{% endif %}
+</div>
+{% if project.description %}<p class="page-lede">{{ project.description }}</p>{% endif %}
+
+<h2 class="section-title">Money chain</h2>
+<p class="text-xs text-ink-500">Office → department → project → procurement → contractor → audit record. A step appears
+only where the record exists and its documentary reference is recorded.</p>
+<ol class="mt-2 space-y-2">
+  <li class="card card-body text-sm"><span class="muted">Department</span>
+    {% if project.department %}<a class="underline" href="{% url 'department_detail' project.department.pk %}">{{ project.department }}</a>{% else %}<span class="text-ink-500">not recorded</span>{% endif %}
+  </li>
+  <li class="card card-body text-sm"><span class="muted">Project</span> {{ project.name }}
+    {% if project.stated_value %}<span class="ml-2">stated value {{ project.stated_value|money:project.currency }}</span>{% endif %}
+    {% if project.budget_allocation %}<div class="text-xs text-ink-500">Budget line: {{ project.budget_allocation.fiscal_year }} · {{ project.budget_allocation.amount|money:project.budget_allocation.currency }}</div>{% endif %}
+  </li>
+  {% for step in chain %}
+    <li class="card card-body text-sm">
+      <span class="muted">Procurement</span> {{ step.contract.reference }}
+      · <a class="underline" href="#" onclick="return false;">{{ step.contract.contractor }}</a>
+      {% if step.contract.value %}<span class="ml-2">{{ step.contract.value|money:step.contract.currency }}</span>{% endif %}
+      <div class="text-xs text-ink-500">{{ step.contract.get_method_display }} · evidence: {{ step.contract.evidence_reference }}</div>
+      {% if step.audit_links %}
+        <ul class="mt-2 space-y-1 border-l-2 border-ink-200 pl-3 text-xs">
+          {% for link in step.audit_links %}
+            <li>Audit record: {{ link.audit_report.title }} <span class="muted">({{ link.evidence_reference }})</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-1 text-xs text-ink-500">No audit record links to this contract with a documentary reference.</p>
+      {% endif %}
+    </li>
+  {% empty %}
+    <li class="card card-body text-sm text-ink-500">No verified procurement records for this project.</li>
+  {% endfor %}
+</ol>
+
+{% if records %}
+  <h2 class="section-title">Accountability records</h2>
+  <div class="card divide-y divide-ink-100">
+    {% for record in records %}
+      <a class="card-body block text-sm hover:bg-ink-50" href="{% url 'accountability_detail' record.pk %}">{{ record.title }} {% stage_badge record.stage %}</a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% record_annotations project %}
+{% endblock %}

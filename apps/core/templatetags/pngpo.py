@@ -106,3 +106,32 @@ def record_annotations(context, obj):
         "content_type": content_type,
         "can_view_notes": getattr(user, "can_view_analyst_notes", False),
     }
+
+
+STAGE_CLASSES = {
+    "allegation": "badge-unverified",
+    "reported_concern": "badge-pending",
+    "investigation_commenced": "badge-pending",
+    "official_findings": "badge-analytical",
+    "court_proceedings": "badge-analytical",
+    "conviction": "badge-rejected",
+    "acquittal": "badge-verified",
+    "dismissed_withdrawn": "badge-draft",
+}
+
+
+@register.simple_tag
+def stage_badge(stage, label=None):
+    """Render one of the eight accountability stages. Never reworded or merged."""
+    if not stage:
+        return ""
+    text = label or str(stage).replace("_", " ").capitalize()
+    return format_html('<span class="{}">{}</span>', STAGE_CLASSES.get(stage, "badge-draft"), text)
+
+
+@register.filter
+def money(value, currency="PGK"):
+    try:
+        return f"{currency} {float(value):,.0f}"
+    except (TypeError, ValueError):
+        return "—"
