@@ -206,6 +206,54 @@ class RateLimitCoverageTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 429)
 
 
+class CoolifyHostTests(TestCase):
+    def test_hosts_are_extracted_from_coolify_variables(self):
+        from apps.core.deploy import coolify_hosts, coolify_origins
+
+        environ = {
+            "COOLIFY_FQDN": "obs.example.org",
+            "COOLIFY_URL": "https://obs.example.org/",
+            "SERVICE_FQDN_WEB": "obs.example.org,www.example.org:8000",
+        }
+        self.assertEqual(coolify_hosts(environ),
+                         ["obs.example.org", "www.example.org:8000"])
+        self.assertEqual(coolify_origins(["obs.example.org"]), ["https://obs.example.org"])
+
+    def test_missing_variables_yield_no_hosts(self):
+        from apps.core.deploy import coolify_hosts
+
+        self.assertEqual(coolify_hosts({}), [])
+
+    @override_settings(DEBUG=False, SECRET_KEY="x" * 60,
+                       ALLOWED_HOSTS=["obs.example.org"], CSRF_TRUSTED_ORIGINS=["https://obs.example.org"],
+                       SECURE_PROXY_SSL_HEADER=("HTTP_X_PROTO", "https"))
+    def test_deploy_check_reports_proxy_misconfiguration(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaises(CommandError) as caught:
+            call_command("deploy_check", quiet=True)
+        self.assertIn("SECURE_PROXY_SSL_HEADER", str(caught.exception))
+
+    @override_settings(DEBUG=False, SECRET_KEY="x" * 60,
+                       ALLOWED_HOSTS=["obs.example.org"], CSRF_TRUSTED_ORIGINS=[],
+                       SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+    def test_deploy_check_reports_missing_csrf_origins(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaises(CommandError) as caught:
+            call_command("deploy_check", quiet=True)
+        self.assertIn("CSRF_TRUSTED_ORIGINS", str(caught.exception))
+
+    @override_settings(DEBUG=False, SECRET_KEY="x" * 60, ALLOWED_HOSTS=["*"], CSRF_TRUSTED_ORIGINS=["https://x.org"],
+                       SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+    def test_deploy_check_rejects_wildcard_hosts(self):
+        from django.core.management.base import CommandError
+
+        with self.assertRaises(CommandError) as caught:
+            call_command("deploy_check", quiet=True)
+        self.assertIn("'*'", str(caught.exception))
+
+
 class BackupRestoreTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

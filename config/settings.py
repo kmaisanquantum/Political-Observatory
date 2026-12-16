@@ -7,6 +7,8 @@ committed; see env.example for the full list.
 import os
 from pathlib import Path
 
+from apps.core.deploy import coolify_hosts, coolify_origins
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -38,8 +40,12 @@ if not SECRET_KEY:
     raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=0")
 
 # Coolify terminates TLS in Traefik and forwards to the container over HTTP.
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,web")
-CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "")
+# The domain Coolify published for this service is trusted automatically so a
+# missing DJANGO_ALLOWED_HOSTS cannot turn every request into a 400.
+_coolify_hosts = coolify_hosts(os.environ)
+ALLOWED_HOSTS = list(dict.fromkeys(env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,web") + _coolify_hosts))
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "") + coolify_origins(_coolify_hosts)))
 
 SITE_NAME = env("PNGPO_SITE_NAME", "PNG Political Observatory")
 SITE_URL = env("PNGPO_SITE_URL", "http://localhost:8000").rstrip("/")
