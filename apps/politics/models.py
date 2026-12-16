@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 
-from apps.core.models import ProvenanceModel
+from apps.core.models import EvidenceMixin, ProvenanceModel
+from apps.core.storage import PrivateMediaStorage
 
 
 class Province(models.Model):
@@ -148,3 +150,200 @@ class Election(ProvenanceModel):
 
     def __str__(self):
         return self.name
+
+
+class ElectionResult(ProvenanceModel):
+    """One candidate's result in one electorate at one election.
+
+    Vote counts and ranks are imported from a cited source; nothing is inferred.
+    A result can exist without a linked Politician record (candidates are often
+    not yet in the observatory), in which case the name is stored as reported.
+    """
+
+    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name="results")
+    electorate = models.ForeignKey(Electorate, on_delete=models.PROTECT, related_name="results")
+    politician = models.ForeignKey(Politician, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="election_results")
+    candidate_name = models.CharField(max_length=200, blank=True,
+                                      help_text="As reported in the source when no politician record exists.")
+    party = models.ForeignKey(PoliticalParty, null=True, blank=True, on_delete=models.PROTECT,
+                              related_name="election_results")
+    votes = models.PositiveIntegerField(null=True, blank=True)
+    vote_share = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True,
+                                     help_text="Percent, as reported.")
+    rank = models.PositiveSmallIntegerField(null=True, blank=True)
+    is_declared_winner = models.BooleanField(default=False)
+    declared_at = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["election", "electorate", "rank", "-votes"]
+        constraints = [
+            models.UniqueConstraint(fields=["election", "electorate", "candidate_name"],
+                                    name="uniq_result_candidate"),
+            models.UniqueConstraint(fields=["election", "electorate"], condition=Q(is_declared_winner=True),
+                                    name="uniq_winner_per_electorate"),
+        ]
+
+    def __str__(self):
+        name = self.candidate_display_name
+        return f"{name} ({self.electorate}, {self.election})"
+
+    @property
+    def candidate_display_name(self):
+        return self.politician.full_name if self.politician_id else (self.candidate_name or "Unnamed candidate")
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not self.politician_id and not self.candidate_name.strip():
+            errors["candidate_name"] = "Provide a politician record or the candidate name as reported."
+        if self.votes is not None and self.votes < 0:
+            errors["votes"] = "Votes cannot be negative."
+        if self.vote_share is not None and not (0 <= float(self.vote_share) <= 100):
+            errors["vote_share"] = "Vote share must be between 0 and 100 percent."
+        if self.rank is not None and self.rank < 1:
+            errors["rank"] = "Rank starts at 1."
+        if errors:
+            raise ValidationError(errors)
+
+
+class ElectionImportBatch(models.Model):
+    """Audit record for one election-results import, including its error report."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        COMPLETED = "completed", "Completed"
+        PARTIAL = "partial", "Completed with errors"
+        FAILED = "failed", "Failed"
+
+    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name="import_batches")
+    file = models.FileField(upload_to="imports/%Y/%m/", storage=PrivateMediaStorage(), max_length=500)
+    original_filename = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    rows_total = models.PositiveIntegerField(default=0)
+    rows_imported = models.PositiveIntegerField(default=0)
+    rows_failed = models.PositiveIntegerField(default=0)
+    dry_run = models.BooleanField(default=False)
+    summary = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Import {self.original_filename or self.pk} -> {self.election}"
+
+
+class ElectionImportError(models.Model):
+    batch = models.ForeignKey(ElectionImportBatch, on_delete=models.CASCADE, related_name="errors")
+    row_number = models.PositiveIntegerField()
+    column = models.CharField(max_length=100, blank=True)
+    message = models.TextField()
+    raw_data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["row_number"]
+
+    def __str__(self):
+        return f"Row {self.row_number}: {self.message}"
+
+
+class Coalition(ProvenanceModel):
+    """A governing or opposition grouping. Membership is historical, never overwritten."""
+
+    class Kind(models.TextChoices):
+        GOVERNMENT = "government", "Government"
+        OPPOSITION = "opposition", "Opposition"
+        CARETAKER = "caretaker", "Caretaker"
+        OTHER = "other", "Other"
+
+    name = models.CharField(max_length=200, unique=True)
+    abbreviation = models.CharField(max_length=20, blank=True)
+    kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.GOVERNMENT)
+    term = models.ForeignKey(ParliamentaryTerm, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="coalitions")
+    formed_date = models.DateField(null=True, blank=True)
+    dissolved_date = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    analyst_notes = models.TextField(blank=True, help_text="Internal. Never shown to public users.")
+
+    class Meta:
+        ordering = ["-formed_date", "name"]
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        if self.formed_date and self.dissolved_date and self.dissolved_date < self.formed_date:
+            raise ValidationError("Dissolved date cannot be before formed date.")
+
+
+class CoalitionMembership(ProvenanceModel, _DatedMixin):
+    """A party's membership of a coalition, with its role and dates."""
+
+    class Role(models.TextChoices):
+        LEAD = "lead", "Lead party"
+        PARTNER = "partner", "Partner"
+        SUPPORT = "support", "Confidence and supply / support"
+
+    coalition = models.ForeignKey(Coalition, on_delete=models.CASCADE, related_name="memberships")
+    party = models.ForeignKey(PoliticalParty, on_delete=models.PROTECT, related_name="coalition_memberships")
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.PARTNER)
+
+    class Meta:
+        ordering = ["coalition", "-start_date"]
+        constraints = [models.CheckConstraint(
+            condition=Q(end_date__isnull=True) | Q(start_date__isnull=True) | Q(end_date__gte=F("start_date")),
+            name="coalitionmembership_end_after_start")]
+
+    def __str__(self):
+        return f"{self.party} in {self.coalition} ({self.get_role_display()})"
+
+
+class PoliticalRelationship(ProvenanceModel, EvidenceMixin):
+    """A documented relationship between two people. Never a finding on its own.
+
+    `claim_basis` states whether the link is verified, reported, an analytical
+    inference or an unverified claim; `evidence_type` and the source fields make
+    the basis auditable.
+    """
+
+    class Type(models.TextChoices):
+        PATRONAGE = "patronage", "Patronage / clientelist"
+        FAMILY = "family", "Family"
+        BUSINESS = "business", "Business / commercial"
+        PARTY_FACTION = "party_faction", "Party faction"
+        MENTOR = "mentor", "Mentor / protege"
+        ELECTORAL = "electoral", "Electoral alliance"
+        EMPLOYMENT = "employment", "Employment / appointment"
+        OTHER = "other", "Other"
+
+    from_politician = models.ForeignKey(Politician, on_delete=models.CASCADE, related_name="relationships_from")
+    to_politician = models.ForeignKey(Politician, on_delete=models.CASCADE, related_name="relationships_to")
+    relationship_type = models.CharField(max_length=16, choices=Type.choices, default=Type.OTHER)
+    strength = models.PositiveSmallIntegerField(default=3, help_text="Analyst estimate 1 (weak) to 5 (strong).")
+    description = models.TextField(blank=True)
+    valid_from = models.DateField(null=True, blank=True)
+    valid_to = models.DateField(null=True, blank=True)
+    is_directional = models.BooleanField(default=True, help_text="Untick for symmetric links (e.g. family).")
+
+    class Meta:
+        ordering = ["from_politician", "to_politician"]
+        constraints = [
+            models.CheckConstraint(condition=Q(strength__gte=1) & Q(strength__lte=5),
+                                   name="relationship_strength_1_5"),
+            models.CheckConstraint(condition=~Q(from_politician=F("to_politician")),
+                                   name="relationship_not_self"),
+        ]
+
+    def __str__(self):
+        return f"{self.from_politician} → {self.to_politician} ({self.get_relationship_type_display()})"
+
+    def clean(self):
+        super().clean()
+        if self.from_politician_id and self.from_politician_id == self.to_politician_id:
+            raise ValidationError("A person cannot have a relationship with themselves.")
+        if self.valid_from and self.valid_to and self.valid_to < self.valid_from:
+            raise ValidationError("End date cannot be before start date.")

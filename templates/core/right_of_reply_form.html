@@ -6,7 +6,7 @@
 record once an analyst has confirmed your identity and reviewed the text.</p>
 <form method="post" class="card card-body mt-4 max-w-2xl space-y-4">
   {% csrf_token %}
-  {{ form.content_type }}{{ form.object_id }}
+  {{ form.ct }}{{ form.object_id }}
   {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm text-signal-800">{{ form.non_field_errors }}</div>{% endif %}
   {% for field in form.visible_fields %}
     <div>

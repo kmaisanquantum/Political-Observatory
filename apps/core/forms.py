@@ -24,15 +24,19 @@ PUBLIC_RECORD_LABELS = {
 
 
 class RecordTargetMixin(forms.Form):
-    content_type = forms.ModelChoiceField(queryset=ContentType.objects.all(), widget=forms.HiddenInput)
+    ct = forms.CharField(widget=forms.HiddenInput, max_length=100)
     object_id = forms.IntegerField(widget=forms.HiddenInput)
 
     def clean(self):
         cleaned = super().clean()
-        ct, oid = cleaned.get("content_type"), cleaned.get("object_id")
-        if not ct or not oid:
+        label, oid = cleaned.get("ct"), cleaned.get("object_id")
+        if not label or not oid:
             return cleaned
-        if ct.model_class() is None or ct.label_lower not in PUBLIC_RECORD_LABELS:
+        if "." not in label:
+            raise ValidationError("Corrections can only be filed against public records.")
+        app_label, model_name = label.split(".", 1)
+        ct = ContentType.objects.filter(app_label=app_label, model=model_name.lower()).first()
+        if ct is None or f"{ct.app_label}.{ct.model}" not in PUBLIC_RECORD_LABELS:
             raise ValidationError("Corrections can only be filed against public records.")
         model = ct.model_class()
         record = model._default_manager.filter(pk=oid).first()
@@ -41,13 +45,14 @@ class RecordTargetMixin(forms.Form):
         if getattr(record, "verification_status", None) != "verified":
             raise ValidationError("Corrections can only be filed against published, verified records.")
         cleaned["record"] = record
+        cleaned["content_type"] = ct
         return cleaned
 
 
 class CorrectionForm(RecordTargetMixin, forms.ModelForm):
     class Meta:
         model = Correction
-        fields = ("content_type", "object_id", "summary", "detail", "requested_by_name", "requested_by_email")
+        fields = ("ct", "object_id", "summary", "detail", "requested_by_name", "requested_by_email")
         widgets = {
             "summary": forms.TextInput(attrs={"class": "input", "placeholder": "Short description of the error"}),
             "detail": forms.Textarea(attrs={"class": "input", "rows": 6,
@@ -59,6 +64,8 @@ class CorrectionForm(RecordTargetMixin, forms.ModelForm):
     def save(self, commit=True):
         obj = super().save(commit=False)
         obj.record = self.cleaned_data["record"]
+        obj.content_type = self.cleaned_data["content_type"]
+        obj.object_id = self.cleaned_data["record"].pk
         if commit:
             obj.save()
         return obj
@@ -67,7 +74,7 @@ class CorrectionForm(RecordTargetMixin, forms.ModelForm):
 class RightOfReplyForm(RecordTargetMixin, forms.ModelForm):
     class Meta:
         model = RightOfReply
-        fields = ("content_type", "object_id", "respondent_name", "respondent_role", "contact_email", "response_text")
+        fields = ("ct", "object_id", "respondent_name", "respondent_role", "contact_email", "response_text")
         widgets = {
             "respondent_name": forms.TextInput(attrs={"class": "input"}),
             "respondent_role": forms.TextInput(attrs={"class": "input"}),
@@ -78,6 +85,8 @@ class RightOfReplyForm(RecordTargetMixin, forms.ModelForm):
     def save(self, commit=True):
         obj = super().save(commit=False)
         obj.record = self.cleaned_data["record"]
+        obj.content_type = self.cleaned_data["content_type"]
+        obj.object_id = self.cleaned_data["record"].pk
         if commit:
             obj.save()
         return obj

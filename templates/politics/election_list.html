@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Elections · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Election intelligence</h1>
+<p class="page-lede">Elections with verified records. Results are imported from cited sources and remain pending until an
+analyst verifies them.</p>
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>Election</th><th>Type</th><th>Polling</th><th>Term</th><th class="text-right">Verified results</th></tr></thead>
+    <tbody>
+      {% for e in elections %}
+        <tr>
+          <td><a class="underline" href="{% url 'election_detail' e.pk %}">{{ e.name }}</a></td>
+          <td>{{ e.get_election_type_display }}</td>
+          <td>{{ e.polling_start|short_date }}{% if e.polling_end %} – {{ e.polling_end|short_date }}{% endif %}</td>
+          <td>{{ e.term|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ e.results.count }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified elections yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if user.can_edit_records %}
+  <p class="mt-4"><a class="btn-primary" href="{% url 'election_import' %}">Import election results</a></p>
+{% endif %}
+{% endblock %}

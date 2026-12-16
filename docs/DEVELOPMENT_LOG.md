@@ -31,3 +31,28 @@
 - Verified locally: `docker compose up --build` starts web+db, migrations apply, superuser is
   created, `collectstatic` copies 139 files, `/healthz/` returns 200, and requests with
   `X-Forwarded-Proto: https` are treated as secure.
+
+## Phase 2 - elections, history, relationships, corrections (2026-12-16)
+- Models: `ElectionResult` (candidate name as reported or a linked politician, votes, share, rank,
+  declared winner; one winner per electorate enforced by a partial unique constraint), `ElectionImportBatch`
+  and `ElectionImportError` (per-row error report), `Coalition` + dated `CoalitionMembership`,
+  `PoliticalRelationship` (claim basis + evidence type + source link + strength 1-5, no self-links).
+- Import service `apps/politics/services/election_import.py`: CSV and XLSX, header aliases, per-cell
+  validation (numbers, dates, yes/no, vote share range), unknown electorate/party/politician reported
+  rather than guessed, duplicate winners rejected inside the file and against the database, dry-run mode.
+  Imported rows are always created as *pending review*, never public.
+- `apps/politics/services/history.py`: seat totals derived from verified `ParliamentaryMembership` rows and
+  the party affiliation in force on a chosen date; coalition seats; party seat history; electoral
+  popularity kept separate from parliamentary seats. No constants anywhere.
+- Views/templates: landscape, party list/detail (seat history, popularity, coalition history), politician
+  list/detail (party history, service, results, relationships), electorate list/detail, election list/detail,
+  coalition list/detail, relationship list with claim-basis filter, import upload + import report.
+- Corrections and right-of-reply are now rendered on every record page through a shared inclusion tag;
+  analyst notes render only for roles with `can_view_analyst_notes`.
+- Fixed: correction/right-of-reply target now uses the `app.model` label (`ct`) instead of a content-type
+  primary key, so public forms cannot be tricked into targeting non-public models.
+- Tests: 27 politics tests (seat arithmetic from verified data only, affiliation-as-of-date, import happy
+  path/partial/failure/dry-run/duplicate winners/xlsx, role gating, audit log, correction and reply
+  publication, analyst-note isolation). Whole suite: 33 tests green.
+- Verified in the running container: seeding one verified MP gives a 1-seat landscape; an imported result
+  stays invisible on the public election page while pending.

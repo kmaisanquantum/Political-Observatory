@@ -1,19 +1,102 @@
 {% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ politician.full_name }} · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-2">{{ politician.full_name }}</h1>
-{% if politician.photo %}<img src="{{ politician.photo.url }}" class="w-32 rounded mb-3" alt="">{% endif %}
-<p class="mb-4">{{ politician.biography }}</p>
-<h2 class="font-semibold mt-4 mb-2">Party history</h2>
-<ul class="bg-white rounded shadow-sm divide-y">
-{% for m in politician.party_memberships.all %}{% if m.verification_status == "verified" %}
-  <li class="p-3">{{ m.party|default:"Independent" }} · {{ m.start_date|default:"?" }} – {{ m.end_date|default:"present" }}{% if m.source_reference %} <span class="text-xs text-slate-500">[{{ m.source_reference }}]</span>{% endif %}</li>
-{% endif %}{% empty %}<li class="p-3 text-slate-500">No recorded history.</li>{% endfor %}
-</ul>
-<h2 class="font-semibold mt-4 mb-2">Parliamentary service</h2>
-<ul class="bg-white rounded shadow-sm divide-y">
-{% for m in politician.parliamentary_memberships.all %}{% if m.verification_status == "verified" %}
-  <li class="p-3">{{ m.term }} · {{ m.electorate }}</li>{% endif %}{% empty %}<li class="p-3 text-slate-500">No recorded service.</li>{% endfor %}
-</ul>
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'politician_list' %}">Politicians</a> / {{ politician.full_name }}</nav>
+<div class="mt-1 flex flex-wrap items-start gap-4">
+  {% if politician.photo %}<img src="{{ politician.photo.url }}" class="h-28 w-28 rounded object-cover" alt="">{% endif %}
+  <div>
+    <h1 class="page-title">{{ politician.full_name }}</h1>
+    <div class="mt-2 flex flex-wrap gap-2 text-xs">{% status_badge politician.verification_status %}</div>
+  </div>
+</div>
+{% if politician.biography %}<p class="page-lede">{{ politician.biography }}</p>{% endif %}
+
+<h2 class="section-title">Party history</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Party</th><th>From</th><th>To</th><th>Source</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for m in politician.party_memberships.all %}
+        {% if m.verification_status == "verified" %}
+          <tr>
+            <td>{{ m.party|default:"Independent" }}</td>
+            <td>{{ m.start_date|short_date }}</td>
+            <td>{{ m.end_date|short_date|default:"present" }}</td>
+            <td class="text-xs text-ink-500">{{ m.source_reference|default:"—" }}</td>
+            <td>{% status_badge m.verification_status %}</td>
+          </tr>
+        {% endif %}
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No recorded history.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Parliamentary service</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Term</th><th>Electorate</th><th>From</th><th>To</th></tr></thead>
+    <tbody>
+      {% for m in politician.parliamentary_memberships.all %}
+        {% if m.verification_status == "verified" %}
+          <tr><td>{{ m.term }}</td><td>{{ m.electorate }}</td><td>{{ m.start_date|short_date }}</td><td>{{ m.end_date|short_date|default:"present" }}</td></tr>
+        {% endif %}
+      {% empty %}
+        <tr><td colspan="4" class="text-ink-500">No recorded service.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Election results</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Election</th><th>Electorate</th><th>Party</th><th class="text-right">Votes</th><th>Outcome</th></tr></thead>
+    <tbody>
+      {% for r in election_results %}
+        <tr>
+          <td><a class="underline" href="{% url 'election_detail' r.election.pk %}">{{ r.election }}</a></td>
+          <td>{{ r.electorate }}</td>
+          <td>{{ r.party|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ r.votes|default_if_none:"—" }}</td>
+          <td>{% if r.is_declared_winner %}<span class="badge-verified">Declared winner</span>{% else %}<span class="badge-draft">Not declared</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-ink-500">No verified results.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Documented relationships</h2>
+<div class="card divide-y divide-ink-100">
+  {% for rel in relationships %}
+    <div class="card-body text-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-medium">
+          {% if rel.from_politician_id == politician.pk %}→ {{ rel.to_politician.full_name }}{% else %}← {{ rel.from_politician.full_name }}{% endif %}
+        </span>
+        <span class="badge-draft">{{ rel.get_relationship_type_display }}</span>
+        {% status_badge rel.claim_basis rel.get_claim_basis_display %}
+      </div>
+      {% if rel.description %}<p class="mt-1 text-ink-600">{{ rel.description }}</p>{% endif %}
+      <p class="mt-1 text-xs text-ink-500">
+        Evidence: {{ rel.get_evidence_type_display }}{% if rel.evidence_reference %} · {{ rel.evidence_reference }}{% endif %}
+        {% if rel.source %} · source: {{ rel.source.name }}{% endif %}
+        {% if rel.source_url %} · <a class="underline" href="{{ rel.source_url }}" rel="noopener noreferrer nofollow" target="_blank">link</a>{% endif %}
+      </p>
+    </div>
+  {% empty %}
+    <div class="card-body text-sm text-ink-600">No documented relationships.</div>
+  {% endfor %}
+</div>
+{% if relationships %}<p class="mt-2 text-xs text-ink-500">Relationships labelled “Analytical inference” or “Unverified claim” are not findings.</p>{% endif %}
+
 {% if user.can_view_analyst_notes and politician.analyst_notes %}
-<h2 class="font-semibold mt-4 mb-2">Analyst notes (internal)</h2><p class="bg-amber-50 p-3 rounded">{{ politician.analyst_notes }}</p>{% endif %}
+  <h2 class="section-title">Analyst notes <span class="badge-analytical">internal</span></h2>
+  <p class="card card-body whitespace-pre-line border-amber-300 bg-amber-50 text-sm">{{ politician.analyst_notes }}</p>
+{% endif %}
+{% record_annotations politician %}
 {% endblock %}

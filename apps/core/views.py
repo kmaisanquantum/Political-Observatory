@@ -109,7 +109,7 @@ class CorrectionCreateView(FormView):
 
     def get_initial(self):
         initial = super().get_initial()
-        initial["content_type"] = self.request.GET.get("ct", "")
+        initial["ct"] = self.request.GET.get("ct", "")
         initial["object_id"] = self.request.GET.get("id", "")
         return initial
 
@@ -144,7 +144,7 @@ class RightOfReplyCreateView(FormView):
 
     def get_initial(self):
         initial = super().get_initial()
-        initial["content_type"] = self.request.GET.get("ct", "")
+        initial["ct"] = self.request.GET.get("ct", "")
         initial["object_id"] = self.request.GET.get("id", "")
         return initial
 

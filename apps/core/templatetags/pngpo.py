@@ -78,3 +78,31 @@ def short_date(value):
         return value.strftime("%d %b %Y")
     except AttributeError:
         return str(value)
+
+
+@register.inclusion_tag("core/_record_annotations.html", takes_context=True)
+def record_annotations(context, obj):
+    """Corrections, published replies and (for permitted roles) analyst notes."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from apps.core.models import AnalystNote, Correction, RightOfReply
+
+    user = context.get("user")
+    content_type = ContentType.objects.get_for_model(obj)
+    corrections = Correction.objects.filter(
+        content_type=content_type, object_id=obj.pk, status=Correction.Status.ACCEPTED, is_published=True
+    )
+    replies = RightOfReply.objects.filter(
+        content_type=content_type, object_id=obj.pk, status=RightOfReply.Status.PUBLISHED
+    )
+    notes = AnalystNote.objects.none()
+    if getattr(user, "can_view_analyst_notes", False):
+        notes = AnalystNote.objects.filter(content_type=content_type, object_id=obj.pk).select_related("author")
+    return {
+        "record": obj,
+        "corrections": corrections,
+        "replies": replies,
+        "notes": notes,
+        "content_type": content_type,
+        "can_view_notes": getattr(user, "can_view_analyst_notes", False),
+    }

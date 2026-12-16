@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}{{ election.name }} · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<nav class="text-xs text-ink-500"><a class="underline" href="{% url 'election_list' %}">Elections</a> / {{ election.name }}</nav>
+<h1 class="page-title mt-1">{{ election.name }}</h1>
+<div class="mt-2 flex flex-wrap gap-2 text-xs">
+  {% status_badge election.verification_status %}
+  <span class="badge-draft">{{ election.get_election_type_display }}</span>
+  <span class="badge-draft">{{ election.polling_start|short_date }}{% if election.polling_end %} – {{ election.polling_end|short_date }}{% endif %}</span>
+  {% if election.term %}<span class="badge-draft">{{ election.term }}</span>{% endif %}
+</div>
+<p class="mt-3 text-sm text-ink-600">{{ result_count }} verified result row{{ result_count|pluralize }} · {{ winner_count }} electorate{{ winner_count|pluralize }} with a declared winner.</p>
+
+{% if not results_by_electorate %}
+  <div class="mt-4 card card-body text-sm text-ink-600">Insufficient data: no verified results have been recorded for this election.</div>
+{% endif %}
+
+{% for electorate, results in results_by_electorate.items %}
+  <h2 class="section-title">{{ electorate.name }} <span class="muted">{{ electorate.province }}</span></h2>
+  <div class="card">
+    <table class="table">
+      <thead><tr><th>Candidate</th><th>Party</th><th class="text-right">Votes</th><th class="text-right">Share</th><th class="text-right">Rank</th><th>Outcome</th></tr></thead>
+      <tbody>
+        {% for r in results %}
+          <tr>
+            <td>{% if r.politician %}<a class="underline" href="{% url 'politician_detail' r.politician.pk %}">{{ r.candidate_display_name }}</a>{% else %}{{ r.candidate_display_name }}{% endif %}</td>
+            <td>{{ r.party|default:"—" }}</td>
+            <td class="text-right tabular-nums">{{ r.votes|default_if_none:"—" }}</td>
+            <td class="text-right tabular-nums">{% if r.vote_share %}{{ r.vote_share|pct }}{% else %}—{% endif %}</td>
+            <td class="text-right tabular-nums">{{ r.rank|default_if_none:"—" }}</td>
+            <td>{% if r.is_declared_winner %}<span class="badge-verified">Declared winner</span>{% else %}<span class="badge-draft">Not declared</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endfor %}
+
+{% if show_imports %}
+  <h2 class="section-title">Imports <span class="badge-analytical">internal</span></h2>
+  <div class="card divide-y divide-ink-100">
+    {% for b in import_batches %}
+      <a class="card-body flex items-center justify-between text-sm hover:bg-ink-50" href="{% url 'election_import_batch' b.pk %}">
+        <span>{{ b.original_filename|default:b.pk }} · {{ b.get_status_display }}</span>
+        <span class="muted">{{ b.rows_imported }}/{{ b.rows_total }} rows · {{ b.created_at|short_date }}</span>
+      </a>
+    {% empty %}
+      <div class="card-body text-sm text-ink-600">No imports yet.</div>
+    {% endfor %}
+  </div>
+  <p class="mt-3"><a class="btn-secondary btn-sm" href="{% url 'election_import' %}">Import results</a></p>
+{% endif %}
+{% record_annotations election %}
+{% endblock %}

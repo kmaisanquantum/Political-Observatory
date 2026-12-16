@@ -16,6 +16,12 @@ class ParliamentaryMembershipInline(admin.TabularInline):
     fields = ("term", "electorate", "start_date", "end_date", "source", "verification_status")
 
 
+class CoalitionMembershipInline(admin.TabularInline):
+    model = m.CoalitionMembership
+    extra = 0
+    fields = ("party", "role", "start_date", "end_date", "source_reference", "verification_status")
+
+
 @admin.register(m.Province)
 class ProvinceAdmin(RoleAdmin):
     search_fields = ("name",)
@@ -45,12 +51,82 @@ class PoliticianAdmin(ProvenanceAdmin):
     search_fields = ("full_name",)
     inlines = [PartyMembershipInline, ParliamentaryMembershipInline]
 
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        return fields if request.user.can_view_analyst_notes else [f for f in fields if f != "analyst_notes"]
+
 
 @admin.register(m.PartyMembership, m.ParliamentaryMembership)
 class MembershipAdmin(ProvenanceAdmin):
     list_display = ("__str__", "start_date", "end_date", "verification_status")
 
 
-@admin.register(m.ParliamentaryTerm, m.Election)
-class TermElectionAdmin(ProvenanceAdmin):
-    pass
+@admin.register(m.ParliamentaryTerm)
+class TermAdmin(ProvenanceAdmin):
+    list_display = ("label", "start_date", "end_date", "total_seats", "is_current", "verification_status")
+
+
+@admin.register(m.Election)
+class ElectionAdmin(ProvenanceAdmin):
+    list_display = ("name", "election_type", "polling_start", "term", "is_upcoming", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("election_type", "is_upcoming")
+
+
+@admin.register(m.ElectionResult)
+class ElectionResultAdmin(ProvenanceAdmin):
+    list_display = ("__str__", "party", "votes", "rank", "is_declared_winner", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("is_declared_winner", "election")
+    search_fields = ("candidate_name", "politician__full_name", "electorate__name")
+    autocomplete_fields = ("electorate", "politician", "party")
+    list_select_related = ("election", "electorate", "politician", "party")
+
+
+class ElectionImportErrorInline(admin.TabularInline):
+    model = m.ElectionImportError
+    extra = 0
+    readonly_fields = ("row_number", "column", "message", "raw_data")
+    can_delete = False
+
+
+@admin.register(m.ElectionImportBatch)
+class ElectionImportBatchAdmin(RoleAdmin):
+    list_display = ("__str__", "election", "status", "rows_total", "rows_imported", "rows_failed", "created_at")
+    list_filter = ("status", "dry_run")
+    readonly_fields = ("rows_total", "rows_imported", "rows_failed", "summary", "finished_at")
+    inlines = [ElectionImportErrorInline]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(m.Coalition)
+class CoalitionAdmin(ProvenanceAdmin):
+    list_display = ("name", "kind", "term", "formed_date", "dissolved_date", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("kind",)
+    search_fields = ("name",)
+    inlines = [CoalitionMembershipInline]
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        return fields if request.user.can_view_analyst_notes else [f for f in fields if f != "analyst_notes"]
+
+
+@admin.register(m.CoalitionMembership)
+class CoalitionMembershipAdmin(ProvenanceAdmin):
+    list_display = ("__str__", "role", "start_date", "end_date", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("role",)
+
+
+@admin.register(m.PoliticalRelationship)
+class PoliticalRelationshipAdmin(ProvenanceAdmin):
+    list_display = ("__str__", "claim_basis", "evidence_type", "strength", "verification_status")
+    list_filter = ProvenanceAdmin.list_filter + ("claim_basis", "evidence_type", "relationship_type")
+    search_fields = ("from_politician__full_name", "to_politician__full_name", "description")
+    autocomplete_fields = ("from_politician", "to_politician")
+    fieldsets = (
+        (None, {"fields": ("from_politician", "to_politician", "relationship_type", "is_directional", "strength")}),
+        ("Evidence", {"fields": ("claim_basis", "evidence_type", "evidence_reference", "source_url",
+                                 "evidence_document", "confidence", "source", "source_reference")}),
+        ("Details", {"fields": ("description", "valid_from", "valid_to")}),
+        ("Verification", {"fields": ("verification_status", "verified_by", "verified_at", "created_by")}),
+    )

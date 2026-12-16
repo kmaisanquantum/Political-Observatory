@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Import election results · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Import election results</h1>
+<p class="page-lede">Upload a CSV or Excel file. Rows are validated before anything is written; failures are reported
+per row and column. Imported rows are created as <em>pending review</em> and are not public until an analyst verifies them.</p>
+
+<form method="post" enctype="multipart/form-data" class="card card-body mt-4 max-w-2xl space-y-4">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="rounded border border-signal-300 bg-signal-50 p-3 text-sm text-signal-800">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+    <div>
+      <label class="label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endfor %}
+  <div class="flex gap-2">
+    <button class="btn-primary" type="submit">Run import</button>
+    <a class="btn-secondary" href="{% url 'election_list' %}">Cancel</a>
+  </div>
+</form>
+
+<h2 class="section-title">Recent imports</h2>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>File</th><th>Election</th><th>Status</th><th class="text-right">Imported</th><th class="text-right">Failed</th><th>When</th></tr></thead>
+    <tbody>
+      {% for b in recent_batches %}
+        <tr>
+          <td><a class="underline" href="{% url 'election_import_batch' b.pk %}">{{ b.original_filename|default:b.pk }}</a></td>
+          <td>{{ b.election }}</td>
+          <td>{{ b.get_status_display }}{% if b.dry_run %} <span class="muted">(dry run)</span>{% endif %}</td>
+          <td class="text-right tabular-nums">{{ b.rows_imported }}</td>
+          <td class="text-right tabular-nums">{{ b.rows_failed }}</td>
+          <td class="text-xs text-ink-500">{{ b.created_at|short_date }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No imports yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

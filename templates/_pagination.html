@@ -1,0 +1,13 @@
+{% if is_paginated %}
+<nav class="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
+  <span class="muted">Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>
+  <span class="flex gap-2">
+    {% if page_obj.has_previous %}
+      <a class="btn-secondary btn-sm" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&amp;q={{ request.GET.q }}{% endif %}{% if request.GET.province %}&amp;province={{ request.GET.province }}{% endif %}">Previous</a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a class="btn-secondary btn-sm" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&amp;q={{ request.GET.q }}{% endif %}{% if request.GET.province %}&amp;province={{ request.GET.province }}{% endif %}">Next</a>
+    {% endif %}
+  </span>
+</nav>
+{% endif %}

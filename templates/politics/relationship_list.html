@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Relationships · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Documented relationships</h1>
+<p class="page-lede">Each link is labelled with its claim basis and evidence type. An analytical inference or an
+unverified claim is never presented as a finding.</p>
+<form method="get" class="mt-4 flex flex-wrap gap-2" role="search">
+  <label class="sr-only" for="evidence">Evidence type</label>
+  <select id="evidence" name="evidence" class="input max-w-xs">
+    <option value="">All claim bases</option>
+    {% for value, label in claim_basis_choices %}
+      <option value="{{ value }}" {% if value == selected_evidence %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label class="sr-only" for="type">Relationship type</label>
+  <select id="type" name="type" class="input max-w-xs">
+    <option value="">All relationship types</option>
+    {% for value, label in relationship_types %}
+      <option value="{{ value }}" {% if value == selected_type %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn-secondary" type="submit">Filter</button>
+</form>
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>From</th><th>To</th><th>Type</th><th>Claim basis</th><th>Evidence</th><th class="text-right">Strength</th></tr></thead>
+    <tbody>
+      {% for rel in relationships %}
+        <tr>
+          <td><a class="underline" href="{% url 'politician_detail' rel.from_politician.pk %}">{{ rel.from_politician.full_name }}</a></td>
+          <td><a class="underline" href="{% url 'politician_detail' rel.to_politician.pk %}">{{ rel.to_politician.full_name }}</a></td>
+          <td>{{ rel.get_relationship_type_display }}{% if not rel.is_directional %} <span class="muted">(symmetric)</span>{% endif %}</td>
+          <td>{% status_badge rel.claim_basis rel.get_claim_basis_display %}</td>
+          <td class="text-xs text-ink-500">{{ rel.get_evidence_type_display }}{% if rel.evidence_reference %} · {{ rel.evidence_reference }}{% endif %}</td>
+          <td class="text-right tabular-nums">{{ rel.strength }}/5</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No verified relationships recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "_pagination.html" %}
+{% endblock %}

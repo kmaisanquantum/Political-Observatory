@@ -1,10 +1,23 @@
 {% extends "base.html" %}
+{% block title %}Political parties · {{ SITE_NAME }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold mb-4">Political Parties</h1>
-<input name="q" value="{{ request.GET.q }}" placeholder="Search parties" class="border rounded px-3 py-2 mb-4 w-full max-w-sm"
-  hx-get="{% url 'party_list' %}" hx-trigger="keyup changed delay:300ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
-<div id="rows" class="bg-white rounded shadow-sm divide-y">
-  {% for p in parties %}<div class="p-3"><span class="font-medium">{{ p.name }}</span> <span class="text-slate-500">{{ p.abbreviation }}</span> · <span class="text-xs">{{ p.get_registration_status_display }}</span></div>
-  {% empty %}<div class="p-3 text-slate-500">No verified parties yet. Add and verify records in Administration.</div>{% endfor %}
+<h1 class="page-title">Political parties</h1>
+<p class="page-lede">Registration status and party history. Only verified parties are listed.</p>
+<form method="get" class="mt-4 flex max-w-md gap-2" role="search">
+  <label class="sr-only" for="q">Search parties</label>
+  <input id="q" name="q" value="{{ request.GET.q }}" class="input" placeholder="Search parties"
+         hx-get="{% url 'party_list' %}" hx-trigger="keyup changed delay:400ms" hx-target="#rows" hx-select="#rows" hx-swap="outerHTML">
+  <button class="btn-secondary" type="submit">Search</button>
+</form>
+<div id="rows" class="mt-4 card divide-y divide-ink-100">
+  {% for p in parties %}
+    <a class="flex items-center justify-between px-4 py-3 hover:bg-ink-50" href="{% url 'party_detail' p.pk %}">
+      <span><span class="font-medium">{{ p.name }}</span>{% if p.abbreviation %} <span class="muted">{{ p.abbreviation }}</span>{% endif %}</span>
+      <span class="text-xs text-ink-500">{{ p.get_registration_status_display }} · {{ p.membership_count }} member{{ p.membership_count|pluralize }}</span>
+    </a>
+  {% empty %}
+    <div class="card-body text-sm text-ink-600">No verified parties yet. Add and verify records in Administration.</div>
+  {% endfor %}
 </div>
+{% include "_pagination.html" %}
 {% endblock %}

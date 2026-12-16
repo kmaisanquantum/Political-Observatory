@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load pngpo %}
+{% block title %}Coalitions · {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">Coalitions</h1>
+<p class="page-lede">Governing, opposition and caretaker groupings with dated membership. Membership is never
+overwritten: a party leaving ends one row and starts another.</p>
+<div class="mt-4 card">
+  <table class="table">
+    <thead><tr><th>Coalition</th><th>Kind</th><th>Term</th><th>Formed</th><th>Dissolved</th><th>Members</th></tr></thead>
+    <tbody>
+      {% for c in coalitions %}
+        <tr>
+          <td><a class="underline" href="{% url 'coalition_detail' c.pk %}">{{ c.name }}</a></td>
+          <td>{{ c.get_kind_display }}</td>
+          <td>{{ c.term|default:"—" }}</td>
+          <td>{{ c.formed_date|short_date }}</td>
+          <td>{{ c.dissolved_date|short_date|default:"present" }}</td>
+          <td class="text-xs text-ink-500">{% for m in c.memberships.all %}{{ m.party.abbreviation|default:m.party.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-ink-500">No verified coalitions recorded.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
