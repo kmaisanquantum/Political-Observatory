@@ -1,3 +1,7 @@
+from io import StringIO
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -85,3 +89,37 @@ class LoginTests(TestCase):
 
     def test_login_page_renders_for_anonymous_users(self):
         self.assertContains(self.client.get(reverse("login")), "Log in")
+
+
+class CreateUserCommandTests(TestCase):
+    def test_creates_a_user_with_the_given_role(self):
+        call_command("create_user", username="owner@example.org", email="owner@example.org",
+                     password="Str0ng-pass-123", role="super_admin", stdout=StringIO())
+        user = User.objects.get(username="owner@example.org")
+        self.assertEqual(user.role, Role.SUPER_ADMIN)
+        self.assertTrue(user.is_superuser and user.is_staff)
+        self.assertTrue(user.check_password("Str0ng-pass-123"))
+
+    def test_existing_user_keeps_password_unless_reset_is_requested(self):
+        User.objects.create_user("editor", password="Str0ng-pass-123", role=Role.PUBLIC)
+        call_command("create_user", username="editor", password="Other-pass-456", role="analyst", stdout=StringIO())
+        user = User.objects.get(username="editor")
+        self.assertEqual(user.role, Role.ANALYST)
+        self.assertTrue(user.check_password("Str0ng-pass-123"))
+        self.assertTrue(user.is_staff)
+
+    def test_reset_password_flag_replaces_the_password(self):
+        User.objects.create_user("editor", password="Str0ng-pass-123", role=Role.PUBLIC)
+        call_command("create_user", username="editor", password="Other-pass-456",
+                     role="analyst", reset_password=True, stdout=StringIO())
+        self.assertTrue(User.objects.get(username="editor").check_password("Other-pass-456"))
+
+    def test_creating_without_a_password_fails(self):
+        with self.assertRaises(CommandError):
+            call_command("create_user", username="nobody", role="public", stdout=StringIO())
+        self.assertFalse(User.objects.filter(username="nobody").exists())
+
+    def test_dry_run_writes_nothing(self):
+        call_command("create_user", username="ghost", password="Str0ng-pass-123",
+                     role="public", dry_run=True, stdout=StringIO())
+        self.assertFalse(User.objects.filter(username="ghost").exists())
