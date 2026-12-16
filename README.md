@@ -75,7 +75,7 @@ curl -i http://localhost:8000/healthz/
 | --- | --- |
 | Health check | `GET /healthz/` → 200 `{"status":"ok"}`, 503 if the DB is down |
 | Migrate | `docker compose exec web python manage.py migrate` |
-| Create admin | set `DJANGO_SUPERUSER_*`, restart, or `... createsuperuser` |
+| Create admin | `python manage.py create_user --username … --role super_admin --password …` (or set `DJANGO_SUPERUSER_*` for the first boot) |
 | Backup | `scripts/backup.sh [dir]` — logical dump + media archives, checksummed manifest; `S3_BACKUP_URI` uploads |
 | Verify a backup | `python manage.py verify_backup --path <dir>` |
 | Restore | `scripts/restore.sh <backup-dir>` — verifies, takes a safety backup, then restores |
