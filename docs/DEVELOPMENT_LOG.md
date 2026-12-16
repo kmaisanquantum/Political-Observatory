@@ -236,3 +236,13 @@
   only the role.
 - Five tests cover creation, the password-preserving update, the explicit reset, the missing-password error and
   dry-run. Full suite: 234 tests green; verified against the built container image.
+
+## Deployment runbook accuracy pass (2026-12-16)
+- The env table still described the pre-fix behaviour: it listed `DJANGO_ALLOWED_HOSTS` as required and gave
+  `openai` as the `LLM_PROVIDER` default. Both corrected (hosts are derived from Coolify's own variables; the
+  provider defaults to `none`, which is what the assistant falls back from anyway).
+- New section 7 documents the account model that caused confusion on the live deployment: `ensure_superuser` is
+  idempotent and never modifies an existing username, so `create_user` is the tool for additional administrators,
+  role changes and deliberate password resets. The README operations table points at it too.
+- Verified the live deployment after merging PRs 1-3: `/healthz/` returns `{"status":"ok","database":"ok"}` and
+  `/`, `/accounts/login/`, `/methodology/` all return 200 on https://politics.dspng.tech.
